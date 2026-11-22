@@ -71,6 +71,8 @@ jobs:
         run: python3 -I -m unittest discover -s tools/dict -p 'test_*.py'
       - name: Воспроизводимость (пересборка == закоммиченный words.txt)
         run: python3 -I tools/dict/verify.py
+      - name: Канареечные слова (обиходные не вырезаны блок-листом)
+        run: node tools/dict/canary.mjs
       - name: KPI словаря
         run: node scripts/dict-kpi.mjs
 
