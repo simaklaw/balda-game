@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { DISPLAY_FONT, FONT_FAMILY, LETTER_FONT, palette } from '../theme';
+import { FONT_FAMILY, LETTER_FONT, palette } from '../theme';
+import { TabularNumber } from './TabularNumber';
 
 export interface HudLabels {
   human?: string;
@@ -26,9 +27,9 @@ function fit(full: string, text: Text, max: number): string {
 export class HudView extends Container {
   private readonly cards = new Graphics();
   private readonly humanName: Text;
-  private readonly humanScore: Text;
+  private readonly humanScore: TabularNumber;
   private readonly opponentName: Text;
-  private readonly opponentScore: Text;
+  private readonly opponentScore: TabularNumber;
   private readonly status: Text;
   private readonly humanInitial: Text;
   private readonly opponentInitial: Text;
@@ -42,8 +43,7 @@ export class HudView extends Container {
     super();
     const name = (text: string, color: number): Text =>
       new Text({ text, style: { fontFamily: FONT_FAMILY, fontSize: 13, fontWeight: '600', fill: color } });
-    const score = (color: number): Text =>
-      new Text({ text: '0', style: { fontFamily: DISPLAY_FONT, fontSize: 26, fontWeight: '700', fontStyle: 'italic', fill: color } });
+    const score = (color: number): TabularNumber => new TabularNumber(26, color);
     this.humanName = name(labels.human ?? 'Вы', palette().player);
     this.opponentName = name(labels.opponent ?? 'Бот', palette().ai);
     this.humanScore = score(palette().text);
@@ -134,11 +134,9 @@ export class HudView extends Container {
     this.opponentInitial.position.set(right + 17, 2 + 5 + 10.5);
     this.humanName.anchor.set(0, 0.5);
     this.humanName.position.set(left + 36, 2 + CARD_H / 2);
-    this.humanScore.anchor.set(1, 0.5);
     this.humanScore.position.set(left + cardW - 12, 2 + CARD_H / 2);
     this.opponentName.anchor.set(0, 0.5);
     this.opponentName.position.set(right + 36, 2 + CARD_H / 2);
-    this.opponentScore.anchor.set(1, 0.5);
     this.opponentScore.position.set(right + cardW - 12, 2 + CARD_H / 2);
     this.status.anchor.set(0.5, 0);
     this.status.position.set(width / 2, CARD_H + 6);
@@ -149,8 +147,8 @@ export class HudView extends Container {
       this.turn = turn;
       this.layout(this.width_);
     }
-    this.humanScore.text = String(human);
-    this.opponentScore.text = String(opponent);
+    this.humanScore.setValue(human);
+    this.opponentScore.setValue(opponent);
     this.status.text = statusText;
   }
 
