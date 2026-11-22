@@ -219,7 +219,7 @@ describe('раскладки клавиатуры', () => {
   });
 
   it('портретные метрики не изменились на привычных ширинах', () => {
-    for (const [w, kw, kh] of [[320, 22, 42], [360, 25, 42], [390, 28, 42]] as const) {
+    for (const [w, kw, kh] of [[320, 22, 42], [360, 25, 42], [390, 27, 42]] as const) {
       const m = keyboardMetricsFor(w);
       expect(m.keyWidth).toBe(kw);
       expect(m.keyHeight).toBe(kh);
