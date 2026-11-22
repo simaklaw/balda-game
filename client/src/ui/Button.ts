@@ -1,5 +1,6 @@
-import { Container, FillGradient, Graphics, Text, Ticker } from 'pixi.js';
-import { FONT_FAMILY, luminance, mix, palette, shade } from '../theme';
+import { Container, Graphics, Text, Ticker } from 'pixi.js';
+import { linearGradient } from './gradients';
+import { FONT_FAMILY, luminance, palette, shade, textColorOn } from '../theme';
 import { sound } from '../audio/Sound';
 import type { SoundName } from '../audio/Sound';
 import { prefersReducedMotion } from './spring';
@@ -28,24 +29,6 @@ export interface ButtonOptions {
 const LIP = 3;
 const RADIUS = 7;
 
-const gradients = new Map<string, FillGradient>();
-
-/** Линейный градиент в локальных координатах фигуры (кэшируется по ключу). */
-function gradient(key: string, vertical: boolean, stops: Array<[number, number]>): FillGradient {
-  let g = gradients.get(key);
-  if (g === undefined) {
-    g = new FillGradient({
-      type: 'linear',
-      start: { x: 0, y: 0 },
-      end: vertical ? { x: 0, y: 1 } : { x: 1, y: 1 },
-      colorStops: stops.map(([offset, color]) => ({ offset, color })),
-      textureSpace: 'local',
-    });
-    gradients.set(key, g);
-  }
-  return g;
-}
-
 /**
  * Кнопка с объёмом: верхняя грань + тёмная нижняя кромка + блик.
  * При нажатии грань «утапливается», при отпускании возвращается; тап озвучен.
@@ -58,26 +41,37 @@ export class Button extends Container {
   private readonly options: ButtonOptions;
   private enabled = true;
   private pressed = false;
+  private hovered = false;
   private magX = 0;
   private magY = 0;
   private magS = 1;
   private sheenGfx: Graphics | null = null;
-  private sheenClock = Math.random() * 3;
+  private sheenClock = 0;
+  /** Блик пробегает один раз: при появлении кнопки и при наведении. */
   private readonly onSheenTick = (ticker: Ticker): void => {
     const g = this.sheenGfx;
-    if (g === null || !this.enabled) return;
+    if (g === null || !this.enabled) {
+      Ticker.shared.remove(this.onSheenTick);
+      return;
+    }
     this.sheenClock += ticker.deltaMS / 1000;
-    const cycle = 4.6;
-    const t = (this.sheenClock % cycle) / 1.0;
-    const { width } = this.options;
-    if (t > 1) {
+    const t = this.sheenClock / 0.9;
+    if (t >= 1) {
       g.visible = false;
+      Ticker.shared.remove(this.onSheenTick);
       return;
     }
     g.visible = true;
     const e = t * t * (3 - 2 * t);
-    g.x = -width * 0.35 + e * width * 1.7;
+    g.x = -this.options.width * 0.35 + e * this.options.width * 1.7;
   };
+
+  private replayShimmer(): void {
+    if (this.options.shimmer !== true || prefersReducedMotion() || this.sheenGfx === null) return;
+    this.sheenClock = 0;
+    Ticker.shared.remove(this.onSheenTick);
+    Ticker.shared.add(this.onSheenTick);
+  }
 
   constructor(options: ButtonOptions) {
     super();
@@ -98,13 +92,27 @@ export class Button extends Container {
     this.face.addChild(this.caption);
     this.layoutCaption();
     this.draw();
-    if (options.shimmer === true && !prefersReducedMotion()) Ticker.shared.add(this.onSheenTick);
+    if (options.shimmer === true) setTimeout(() => this.replayShimmer(), 500);
     this.eventMode = 'static';
     this.cursor = 'pointer';
     this.on('pointerdown', () => this.setPressed(true));
     this.on('pointerup', () => this.setPressed(false));
     this.on('pointerupoutside', () => this.setPressed(false));
-    this.on('pointerout', () => this.setPressed(false));
+    this.on('pointerover', () => {
+      if (!this.enabled) return;
+      this.hovered = true;
+      this.draw();
+      this.replayShimmer();
+    });
+    this.on('pointerout', () => {
+      this.hovered = false;
+      this.setPressed(false);
+      this.draw();
+    });
+    this.on('pointercancel', () => {
+      this.hovered = false;
+      this.setPressed(false);
+    });
     this.on('pointertap', () => {
       if (!this.enabled) return;
       const sfx = options.sfx ?? 'tap';
@@ -114,8 +122,8 @@ export class Button extends Container {
   }
 
   /** Цвет подписи: тёмные чернила на светлой (латунной) заливке, слоновая кость на тёмной. */
-  private static textOn(fill: number): number {
-    return luminance(fill) > 0.28 ? 0x1a1509 : 0xf6efdc;
+  static textOn(fill: number): number {
+    return textColorOn(fill);
   }
 
   private layoutCaption(): void {
@@ -196,38 +204,26 @@ export class Button extends Container {
     g.removeChildren();
     this.sheenGfx = null;
     // Светлые кнопки (дневная тема) — мягкий перепад, чтобы низ не серел.
-    const top = shade(base, this.pressed ? -0.03 : bright ? 0.12 : 0.17);
+    const lift = this.hovered && this.enabled && !this.pressed ? 0.04 : 0;
+    const top = shade(base, this.pressed ? -0.03 : (bright ? 0.12 : 0.17) + lift);
     const bottom = shade(base, this.pressed ? (bright ? -0.2 : -0.34) : bright ? -0.09 : -0.24);
     const face = new Graphics();
     face
       .roundRect(0, 0, width, faceH, RADIUS)
-      .fill(gradient('v' + top + '-' + bottom, true, [[0, top], [1, bottom]]));
+      .fill(linearGradient(true, [[0, top], [1, bottom]]));
     // Верхний блик: тонкая светлая линия по верхней кромке.
     face
       .moveTo(RADIUS, 1.5)
       .lineTo(width - RADIUS, 1.5)
       .stroke({ width: 1, color: 0xffffff, alpha: bright ? 0.45 : 0.2 });
-    // Наружная кромка: перламутровый (шампань → розовое золото → лаванда) волосок.
-    const rim = accentLike || bright
-      ? gradient('rimA' + p.sheen.join('-'), false, [[0, p.sheen[0]], [0.5, p.sheen[1]], [1, p.sheen[2]]])
-      : gradient('rimP' + p.frameEdge + p.panelBorder, false, [[0, p.frameEdge], [0.55, p.panelBorder], [1, mix(p.frameEdge, p.sheen[2], 0.5)]]);
+    // Кромка: один тон — шампань у главных кнопок, латунь у остальных.
     face
       .roundRect(0.5, 0.5, width - 1, faceH - 1, RADIUS)
-      .stroke({ width: 1, fill: rim, alpha: this.enabled ? (accentLike ? 0.95 : 0.7) : 0.25 });
-    // Внутренняя линия: «гравировка» как на фирменной бумаге.
-    if (this.enabled && width >= 96 && faceH >= 38) {
-      face
-        .roundRect(3.5, 3.5, width - 7, faceH - 7, Math.max(2, RADIUS - 3))
-        .stroke({ width: 1, color: p.sheen[0], alpha: accentLike ? 0.3 : 0.14 });
-    }
-    // Ромбы-«типографские вставки» по краям главных кнопок.
-    if (accentLike && width >= 180 && faceH >= 46) {
-      for (const x of [15, width - 15]) {
-        face
-          .poly([x, faceH / 2 - 3.5, x + 3.5, faceH / 2, x, faceH / 2 + 3.5, x - 3.5, faceH / 2])
-          .fill({ color: p.sheen[0], alpha: 0.85 });
-      }
-    }
+      .stroke({
+        width: 1,
+        color: accentLike ? p.sheen[0] : p.frameEdge,
+        alpha: this.enabled ? (this.hovered ? 0.9 : accentLike ? 0.7 : 0.5) : 0.2,
+      });
     this.caption.style.fill = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
     const ink = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
     if (this.iconGfx !== null) this.iconGfx.tint = ink;
@@ -293,6 +289,7 @@ export class Button extends Container {
 
   override destroy(options?: Parameters<Container['destroy']>[0]): void {
     Ticker.shared.remove(this.onSheenTick);
+    this.sheenGfx = null;
     super.destroy(options);
   }
 }

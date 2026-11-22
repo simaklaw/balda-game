@@ -36,15 +36,15 @@ export type ThemeKind = 'dark' | 'light';
 
 export const DARK: Palette = {
   // «Ночная типография»: чернильный баклажан, слоновая бумага, шампань, рубин и перламутр.
-  bg: 0x0b0910,
-  panel: 0x17121d,
+  bg: 0x08060c,
+  panel: 0x241c30,
   panelBorder: 0x4a3b57,
   accent: 0xa51f40,
   accentDark: 0x6a1129,
   ai: 0xbba9dc,
   cell: 0xf2e9d7,
   cellBorder: 0xd9cbb0,
-  cellEmpty: 0x15101a,
+  cellEmpty: 0x110c17,
   cellNew: 0xc72c4e,
   cellPath: 0xdcb46c,
   text: 0xf3eadb,
@@ -56,7 +56,7 @@ export const DARK: Palette = {
   gold: 0xe6c98a,
   tileEdge: 0xb4a283,
   bgGlow: 0x2b1733,
-  frame: 0x241a2b,
+  frame: 0x33253c,
   frameEdge: 0xbb9c62,
   sheen: [0xf2d89a, 0xe9a8bb, 0xb7a2ea],
 };
@@ -75,16 +75,16 @@ export const LIGHT: Palette = {
   cellNew: 0xa81f40,
   cellPath: 0xb98a3a,
   text: 0x1e1721,
-  textDim: 0x76697c,
+  textDim: 0x655a6b,
   letterText: 0x17121a,
   danger: 0xa81f40,
-  success: 0x3f7a55,
+  success: 0x35704c,
   player: 0x9d1d3d,
-  gold: 0xa9803a,
+  gold: 0x8a6626,
   tileEdge: 0xc7b793,
   bgGlow: 0xf8f0ea,
   frame: 0x3b2d40,
-  frameEdge: 0xaa8c55,
+  frameEdge: 0xc4a46a,
   sheen: [0xd9b36a, 0xd68aa2, 0x8f78c9],
 };
 
@@ -144,4 +144,19 @@ export function mix(a: number, b: number, t: number): number {
     return Math.round(x + (y - x) * k);
   };
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/** Контраст WCAG между двумя цветами (1…21). */
+export function contrastRatio(a: number, b: number): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+const INK = 0x1a1509;
+const IVORY = 0xf6efdc;
+
+/** Цвет подписи на заливке: тот из двух (чернила/слоновая кость), у кого контраст выше. */
+export function textColorOn(fill: number): number {
+  return contrastRatio(INK, fill) >= contrastRatio(IVORY, fill) ? INK : IVORY;
 }

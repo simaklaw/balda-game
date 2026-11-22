@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade } from '../theme';
+import { linearGradient } from './gradients';
 
 export interface BoardHighlight {
   newCell: CellPos | null;
@@ -211,10 +212,24 @@ export class BoardView extends Container {
           // Литера: тень, боковая грань (высота шрифта), бумажное лицо, печатная рамка и киноварная метка.
           tiles.roundRect(x - 1, y + lip + 3, size + 2, size - lip, radius + 1).fill({ color: 0x000000, alpha: 0.25 });
           tiles.roundRect(x, y + lip + 1, size, size - lip, radius).fill({ color: 0x000000, alpha: 0.4 });
-          tiles.roundRect(x, y + lip, size, size - lip, radius).fill({ color: palette().tileEdge });
-          tiles.roundRect(x, y, size, size - lip, radius).fill({ color: palette().cell });
-          tiles.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: palette().tileEdge, alpha: 0.55 });
-          tiles.rect(x + 4, y + 4, 5, 5).fill({ color: palette().player });
+          // Боковая грань со скосом: светлее сверху, темнее у основания.
+          tiles
+            .roundRect(x, y + lip, size, size - lip, radius)
+            .fill(linearGradient(true, [[0, palette().tileEdge], [1, shade(palette().tileEdge, -0.2)]]));
+          // Лицо освещено сверху: верх чуть светлее низа.
+          tiles
+            .roundRect(x, y, size, size - lip, radius)
+            .fill(linearGradient(true, [[0, shade(palette().cell, 0.05)], [1, shade(palette().cell, -0.05)]]));
+          tiles
+            .moveTo(x + radius, y + 1)
+            .lineTo(x + size - radius, y + 1)
+            .stroke({ width: 1, color: 0xffffff, alpha: 0.4 });
+          // Печатная рамка — только на крупных фишках; на мелких она даёт шум.
+          if (size >= 52) {
+            tiles
+              .roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5)
+              .stroke({ width: 1, color: palette().tileEdge, alpha: 0.55 });
+          }
         }
         if (isNew) {
           overlay.roundRect(x - 2, y - 2, size + 4, size + 4, radius + 2).stroke({ width: 6, color: palette().cellNew, alpha: 0.22 });
