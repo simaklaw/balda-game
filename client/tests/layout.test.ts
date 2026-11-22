@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMPACT_ROWS,
   computeGameLayout,
+  fitKeyboard,
   keyboardMetricsFor,
   keyboardRowsFor,
   MAX_CELL,
   MIN_CELL,
   MIN_CELL_COMPACT,
+  MIN_KEY_W,
   KEYBOARD_GAP,
+  PORTRAIT_ROWS,
+  SQUARE_ROWS,
 } from '../src/ui/layout';
 import type { SafeInsets } from '../src/ui/safeArea';
 
@@ -20,7 +25,11 @@ const SCREENS: readonly { width: number; height: number; insets: SafeInsets }[] 
   { width: 360, height: 640, insets: NO_INSETS },
   { width: 390, height: 844, insets: PHONE_INSETS },
   { width: 568, height: 320, insets: NO_INSETS },
+  { width: 568, height: 340, insets: NO_INSETS },
   { width: 640, height: 360, insets: NO_INSETS },
+  { width: 640, height: 360, insets: PHONE_INSETS },
+  { width: 667, height: 375, insets: NO_INSETS },
+  { width: 736, height: 414, insets: NO_INSETS },
   { width: 844, height: 390, insets: PHONE_INSETS },
   { width: 768, height: 1024, insets: TABLET_INSETS },
   { width: 1024, height: 768, insets: TABLET_INSETS },
@@ -34,15 +43,16 @@ describe('computeGameLayout — инварианты',
       for (const controlCount of [3, 4] as const) {
         const label = `${screen.width}x${screen.height} поле ${boardSize} кнопок ${controlCount}`;
         it(label, () => {
-          const kb = keyboardMetricsFor(screen.width);
+          const innerW = screen.width - screen.insets.left - screen.insets.right;
           const layout = computeGameLayout({
             width: screen.width,
             height: screen.height,
             boardSize,
             insets: screen.insets,
-            keyboardHeight: kb.height,
+            keyboardHeight: keyboardMetricsFor(innerW, PORTRAIT_ROWS).height,
             controlCount,
           });
+          const kb = layout.keyboard; // единый источник истины
 
           if (!layout.fits) {
             expect(layout.unfitReason).not.toBeNull();
@@ -63,12 +73,21 @@ describe('computeGameLayout — инварианты',
           );
           expect(layout.keyboardY).toBeGreaterThanOrEqual(screen.insets.top);
           expect(layout.keyboardX).toBeGreaterThanOrEqual(screen.insets.left);
+          // Ряд клавиатуры обязан влезать в отведённую ширину и в экран.
+          expect(kb.rowWidth).toBeLessThanOrEqual(layout.keyboardWidth);
+          expect(layout.keyboardX + kb.rowWidth).toBeLessThanOrEqual(
+            screen.width - screen.insets.right,
+          );
+          expect(layout.keyboardFits).toBe(true);
+          expect(layout.keyboardRows).toEqual(kb.rows);
 
           if (layout.orientation === 'portrait') {
             expect(layout.boardY + boardPx).toBeLessThanOrEqual(layout.keyboardY - KEYBOARD_GAP);
             expect(layout.keyboardY + kb.height).toBeLessThanOrEqual(layout.controlY);
           } else if (layout.orientation === 'landscape-wide') {
             expect(layout.keyboardX).toBeGreaterThanOrEqual(layout.boardX + boardPx);
+            expect(kb.keyWidth).toBeGreaterThanOrEqual(MIN_KEY_W);
+            expect(layout.keyboardY + kb.height).toBeLessThanOrEqual(layout.controlY);
           } else {
             expect(layout.boardY + boardPx).toBeLessThanOrEqual(layout.keyboardY);
             expect(layout.keyboardRows).toHaveLength(2);
@@ -138,6 +157,72 @@ describe('keyboardMetricsFor',
       expect(m.keyWidth).toBeGreaterThanOrEqual(18);
       expect(m.keyHeight).toBeGreaterThanOrEqual(42);
       expect(m.height).toBe(3 * m.keyHeight + 2 * 5);
+    }
+  });
+});
+
+describe('регрессия: клавиатура за экраном в landscape-wide', () => {
+  for (const [w, h, n, colW] of [
+    [640, 360, 5, 299],
+    [640, 360, 7, 297],
+    [568, 340, 5, 252],
+    [667, 375, 5, 311],
+    [736, 414, 5, 345],
+  ] as const) {
+    it(`${w}x${h} поле ${n}`, () => {
+      const l = computeGameLayout({
+        width: w,
+        height: h,
+        boardSize: n,
+        insets: NO_INSETS,
+        keyboardHeight: keyboardMetricsFor(w, PORTRAIT_ROWS).height,
+        controlCount: 4,
+      });
+      expect(l.orientation).toBe('landscape-wide');
+      expect(l.keyboardWidth).toBe(colW);
+      expect(l.keyboard.rowWidth).toBeLessThanOrEqual(colW);
+      expect(l.keyboardX + l.keyboard.rowWidth).toBeLessThanOrEqual(w);
+      expect(l.keyboard.keyWidth).toBeGreaterThanOrEqual(MIN_KEY_W);
+      expect(l.keyboardFits).toBe(true);
+      expect(l.fits).toBe(true);
+    });
+  }
+});
+
+describe('раскладки клавиатуры', () => {
+  it('все содержат ровно 32 буквы без «ё»', () => {
+    const expected = new Set(PORTRAIT_ROWS.join(''));
+    expect(expected.size).toBe(32);
+    expect(expected.has('ё')).toBe(false);
+    for (const rows of [PORTRAIT_ROWS, COMPACT_ROWS, SQUARE_ROWS]) {
+      const joined = rows.join('');
+      expect(joined.length).toBe(32);
+      expect(new Set(joined)).toEqual(expected);
+    }
+  });
+
+  it('fitKeyboard не клампит ширину вверх', () => {
+    expect(fitKeyboard(200, 400)).toBeNull();
+    const ok = fitKeyboard(299, 186);
+    expect(ok).not.toBeNull();
+    expect(ok!.rowWidth).toBeLessThanOrEqual(299);
+    expect(ok!.keyWidth).toBeGreaterThanOrEqual(MIN_KEY_W);
+  });
+
+  it('keyboardMetricsFor считает по фактическим рядам и честно показывает переполнение', () => {
+    const sq = keyboardMetricsFor(299, SQUARE_ROWS);
+    expect(sq.rows).toHaveLength(4);
+    expect(sq.rowWidth).toBeLessThanOrEqual(299);
+    const tooNarrow = keyboardMetricsFor(299, COMPACT_ROWS);
+    expect(tooNarrow.rowWidth).toBeLessThan(348);
+    expect(keyboardMetricsFor(200, COMPACT_ROWS).keyWidth).toBeLessThan(18);
+  });
+
+  it('портретные метрики не изменились на привычных ширинах', () => {
+    for (const [w, kw, kh] of [[320, 22, 42], [360, 25, 42], [390, 28, 42]] as const) {
+      const m = keyboardMetricsFor(w);
+      expect(m.keyWidth).toBe(kw);
+      expect(m.keyHeight).toBe(kh);
     }
   });
 });

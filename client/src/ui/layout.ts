@@ -39,8 +39,30 @@ export interface GameLayout {
   keyboardY: number;
   keyboardWidth: number;
   keyboardRows: readonly string[];
+  /** Единый источник истины о клавиатуре: сцены и тесты берут метрики отсюда. */
+  keyboard: KeyboardMetrics;
+  /** Ряд клавиатуры влезает в отведённую ширину (и высоту). */
+  keyboardFits: boolean;
   fits: boolean;
   unfitReason: 'board-too-tall' | 'board-too-wide' | null;
+}
+
+/** Минимальный тап-таргет клавиши в узкой колонке. */
+export const MIN_KEY_W = 28;
+export const MIN_KEY_H = 32;
+export const MAX_KEY_H = 64;
+/** Мягкий минимум для portrait/compact: там ряд и так влезает. */
+export const MIN_KEY_W_SOFT = 18;
+
+export interface KeyboardMetrics {
+  rows: readonly string[];
+  keyWidth: number;
+  keyHeight: number;
+  gap: number;
+  /** Высота всего блока клавиатуры. */
+  height: number;
+  /** Ширина самого длинного ряда — именно она обязана влезать. */
+  rowWidth: number;
 }
 
 export const MIN_CELL = 34;
@@ -52,8 +74,6 @@ export const CONTROL_BLOCK = 64;
 export const MIN_CELL_COMPACT = 24;
 
 const KEY_GAP = 5;
-const KEY_ROWS = 3;
-const KEY_COUNT = 12;
 const HUD_COMPACT = 40;
 const CONTROL_COMPACT = 40;
 const KEY_GAP_COMPACT = 4;
@@ -62,40 +82,79 @@ const PAD = 8;
 
 export const PORTRAIT_ROWS: readonly string[] = ['йцукенгшщзхъ', 'фывапролджэ', 'ячсмитьбю'];
 export const COMPACT_ROWS: readonly string[] = ['йцукенгшщзхъфыва', 'пролджэячсмитьбю'];
+/** 32 буквы без «ё», 4 ряда по 8 — для узкой колонки. */
+export const SQUARE_ROWS: readonly string[] = ['йцукенгш', 'щзхъфыва', 'пролджэя', 'чсмитьбю'];
+
+/** Порядок подбора: от привычной раскладки к самой компактной. */
+const ROW_CANDIDATES: readonly (readonly string[])[] = [PORTRAIT_ROWS, COMPACT_ROWS, SQUARE_ROWS];
 
 export function keyboardRowsFor(width: number): readonly string[] {
   return width >= 420 ? PORTRAIT_ROWS : COMPACT_ROWS;
 }
 
+function gapFor(rows: readonly string[]): number {
+  return rows.length === 3 ? KEY_GAP : KEY_GAP_COMPACT;
+}
+
+/**
+ * Метрики клавиатуры для заданной раскладки и ширины.
+ * Ширина клавиши НЕ клампится вверх: если ряд не влезает, это видно по
+ * rowWidth > width, и вызывающий обязан отреагировать (keyboardFits = false).
+ */
 export function keyboardMetricsFor(
   width: number,
   rows: readonly string[] = PORTRAIT_ROWS,
-): {
-  keyWidth: number;
-  keyHeight: number;
-  height: number;
-  gap: number;
-} {
+): KeyboardMetrics {
   const longest = rows.reduce((max, row) => Math.max(max, row.length), 1);
-  if (rows.length <= 2) {
-    const gap = KEY_GAP_COMPACT;
-    const keyWidth = Math.max(18, Math.floor((width - gap * (longest - 1)) / longest));
-    const keyHeight = KEY_H_COMPACT;
-    return {
-      keyWidth,
-      keyHeight,
-      height: rows.length * keyHeight + (rows.length - 1) * gap,
-      gap,
-    };
-  }
-  const keyWidth = Math.max(18, Math.floor((width - KEY_GAP * (KEY_COUNT - 1)) / KEY_COUNT));
-  const keyHeight = Math.min(64, Math.max(42, Math.floor(keyWidth * 1.15)));
+  const gap = gapFor(rows);
+  const keyWidth = Math.floor((width - gap * (longest - 1)) / longest);
+  const wanted = Math.round(keyWidth * 1.15);
+  let keyHeight: number;
+  if (rows.length === 3) keyHeight = Math.min(MAX_KEY_H, Math.max(42, wanted));
+  else if (rows.length <= 2) keyHeight = KEY_H_COMPACT;
+  else keyHeight = Math.min(MAX_KEY_H, Math.max(MIN_KEY_H, wanted));
   return {
+    rows,
     keyWidth,
     keyHeight,
-    height: KEY_ROWS * keyHeight + (KEY_ROWS - 1) * KEY_GAP,
-    gap: KEY_GAP,
+    gap,
+    height: rows.length * keyHeight + (rows.length - 1) * gap,
+    rowWidth: longest * keyWidth + (longest - 1) * gap,
   };
+}
+
+/**
+ * Подбирает первую раскладку, влезающую по ширине и высоте с приемлемым
+ * тап-таргетом. null — ни одна не влезла: конфигурация недоступна.
+ */
+export function fitKeyboard(width: number, maxHeight: number): KeyboardMetrics | null {
+  for (const rows of ROW_CANDIDATES) {
+    const longest = rows.reduce((max, row) => Math.max(max, row.length), 1);
+    const gap = gapFor(rows);
+    const keyWidth = Math.floor((width - gap * (longest - 1)) / longest);
+    if (keyWidth < MIN_KEY_W) continue;
+    const rowWidth = longest * keyWidth + (longest - 1) * gap;
+    if (rowWidth > width) continue;
+    const wanted = Math.min(MAX_KEY_H, Math.max(MIN_KEY_H, Math.round(keyWidth * 1.15)));
+    const allowed = Math.floor((maxHeight - gap * (rows.length - 1)) / rows.length);
+    const keyHeight = Math.min(wanted, allowed);
+    if (keyHeight < MIN_KEY_H) continue;
+    return {
+      rows,
+      keyWidth,
+      keyHeight,
+      gap,
+      height: rows.length * keyHeight + (rows.length - 1) * gap,
+      rowWidth,
+    };
+  }
+  return null;
+}
+
+/** Человеческий текст для экрана «не помещается». */
+export function unfitMessage(reason: 'board-too-tall' | 'board-too-wide' | null): string {
+  if (reason === null) return '';
+  return 'Поле не помещается на экране — поверните устройство или выберите поле поменьше.';
 }
 
 function controlWidthFor(available: number, controlCount: number, gap: number): number {
@@ -159,6 +218,12 @@ function layoutPortrait(
   const total = controlWidth * controlCount + controlGap * (controlCount - 1);
   const controlX = Math.floor((width - total) / 2);
 
+  const keyboard = keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS);
+  const keyboardFits =
+    keyboard.rowWidth <= width - insets.left - insets.right &&
+    keyboard.keyWidth >= MIN_KEY_W_SOFT &&
+    keyboard.height <= keyboardHeight + 1;
+
   const previewBelow = boardY + boardPx + 8;
   const previewFits = previewBelow + 24 <= Math.min(keyboardY, controlY);
 
@@ -182,8 +247,10 @@ function layoutPortrait(
     keyboardY,
     keyboardWidth: width - insets.left - insets.right,
     keyboardRows: PORTRAIT_ROWS,
-    fits,
-    unfitReason,
+    keyboard,
+    keyboardFits,
+    fits: fits && keyboardFits,
+    unfitReason: fits && !keyboardFits ? 'board-too-wide' : unfitReason,
   };
 }
 
@@ -195,11 +262,11 @@ function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
   const availW = Math.floor(innerW * 0.46);
   const rawCell = Math.min(Math.floor(availH / boardSize), Math.floor(availW / boardSize));
 
-  let fits = true;
+  let boardFits = true;
   let unfitReason: 'board-too-tall' | 'board-too-wide' | null = null;
   let cellSize: number;
   if (rawCell < MIN_CELL) {
-    fits = false;
+    boardFits = false;
     unfitReason = Math.floor(availH / boardSize) < MIN_CELL ? 'board-too-tall' : 'board-too-wide';
     cellSize = Math.max(1, rawCell);
   } else {
@@ -217,7 +284,17 @@ function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
   const controlY = height - 58 - insets.bottom;
   const previewY = insets.top + 80;
   const keyboardY = previewY + 28;
-  const rows = keyboardRowsFor(colW);
+  // Клавиатура обязана поместиться между подсказкой и панелью управления.
+  const keyboardMaxH = controlY - keyboardY - KEYBOARD_GAP;
+  const colWidth = Math.max(0, colW);
+  const fitted = fitKeyboard(colWidth, keyboardMaxH);
+  const keyboard = fitted ?? keyboardMetricsFor(colWidth, COMPACT_ROWS);
+  const keyboardFits =
+    fitted !== null &&
+    keyboard.rowWidth <= colWidth &&
+    keyboard.keyWidth >= MIN_KEY_W &&
+    keyboard.height <= keyboardMaxH;
+  const fits = boardFits && colW >= 80 && buttonsFit && keyboardFits;
 
   return {
     orientation: 'landscape-wide',
@@ -237,10 +314,12 @@ function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
     controlGap,
     keyboardX: colX,
     keyboardY,
-    keyboardWidth: Math.max(0, colW),
-    keyboardRows: rows,
-    fits: fits && colW >= 80 && buttonsFit,
-    unfitReason: fits && colW >= 80 && buttonsFit ? null : (unfitReason ?? 'board-too-wide'),
+    keyboardWidth: colWidth,
+    keyboardRows: keyboard.rows,
+    keyboard,
+    keyboardFits,
+    fits,
+    unfitReason: fits ? null : (unfitReason ?? 'board-too-wide'),
   };
 }
 
@@ -251,8 +330,11 @@ function layoutLandscapeCompact(input: GameLayoutInput): GameLayout {
   const availH =
     height - insets.top - insets.bottom - HUD_COMPACT - CONTROL_COMPACT - kbdH - 4 * PAD;
   const rawCell = Math.min(Math.floor(availH / boardSize), Math.floor((innerW - 2 * PAD) / boardSize));
-  const fits = rawCell >= MIN_CELL_COMPACT;
-  const cellSize = fits ? rawCell : Math.max(1, rawCell);
+  const keyboard = keyboardMetricsFor(innerW, COMPACT_ROWS);
+  const keyboardFits = keyboard.rowWidth <= innerW && keyboard.keyWidth >= MIN_KEY_W_SOFT;
+  const boardFits = rawCell >= MIN_CELL_COMPACT;
+  const fits = boardFits && keyboardFits;
+  const cellSize = boardFits ? rawCell : Math.max(1, rawCell);
   const boardPx = cellSize * boardSize;
   const boardY = insets.top + HUD_COMPACT + PAD;
   const boardX = Math.max(insets.left, Math.floor((width - boardPx) / 2));
@@ -284,7 +366,9 @@ function layoutLandscapeCompact(input: GameLayoutInput): GameLayout {
     keyboardY,
     keyboardWidth,
     keyboardRows: COMPACT_ROWS,
+    keyboard,
+    keyboardFits,
     fits,
-    unfitReason: fits ? null : 'board-too-tall',
+    unfitReason: fits ? null : boardFits ? 'board-too-wide' : 'board-too-tall',
   };
 }

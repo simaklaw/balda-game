@@ -10,7 +10,8 @@ import { sound } from '../audio/Sound';
 import { showWordsOverlay } from './DefinitionOverlay';
 import { gameOverText } from './gameOverText';
 import { HudView } from './HudView';
-import { computeGameLayout, keyboardMetricsFor } from './layout';
+import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
+import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { shouldReduceMotion } from '../perf';
@@ -84,6 +85,7 @@ export class OnlineGameScene {
   private boardX = 0;
   private boardCellSize = 0;
   private previewFits = true;
+  private readonly unfitNotice = new UnfitNotice(() => this.callbacks.onMenu());
   private destroyed = false;
   private dragActive = false;
   private popStart = 0;
@@ -132,7 +134,7 @@ export class OnlineGameScene {
       height: app.screen.height,
       boardSize: initialState.size,
       insets,
-      keyboardHeight: keyboardMetricsFor(app.screen.width).height,
+      keyboardHeight: keyboardMetricsFor(app.screen.width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
 
@@ -227,7 +229,7 @@ export class OnlineGameScene {
       height,
       boardSize: this.state.size,
       insets,
-      keyboardHeight: keyboardMetricsFor(width).height,
+      keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
     this.hud.layout(width);
@@ -252,8 +254,10 @@ export class OnlineGameScene {
     this.btnPass.position.set(layout.controlX + (layout.controlWidth + gap), layout.controlY);
     this.btnOk.position.set(layout.controlX + (layout.controlWidth + gap) * 2, layout.controlY);
     this.btnResign.position.set(layout.controlX + (layout.controlWidth + gap) * 3, layout.controlY);
-    this.keyboard.setWidth(layout.keyboardWidth, layout.keyboardRows);
+    this.keyboard.applyMetrics(layout.keyboard, layout.keyboardWidth);
     this.keyboard.position.set(layout.keyboardX, layout.keyboardY);
+    this.view.addChild(this.unfitNotice);
+    this.unfitNotice.update(width, height, layout.fits ? null : (layout.unfitReason ?? 'board-too-wide'));
   }
 
   private wordsOpen = false;

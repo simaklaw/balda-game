@@ -12,7 +12,8 @@ import { Button } from './Button';
 import { sound } from '../audio/Sound';
 import { gameOverText } from './gameOverText';
 import { HudView } from './HudView';
-import { computeGameLayout, keyboardMetricsFor } from './layout';
+import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
+import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { ScrambleText } from './ScrambleText';
@@ -98,6 +99,7 @@ export class GameScene {
   private historyOpen = false;
   private boardX = 0;
   private boardCellSize = 0;
+  private readonly unfitNotice = new UnfitNotice(() => this.callbacks.onMenu());
   private gameOverOverlay: Container | null = null;
   private popCell: CellPos | null = null;
   private popStart = 0;
@@ -133,7 +135,7 @@ export class GameScene {
       height: app.screen.height,
       boardSize: options.boardSize,
       insets,
-      keyboardHeight: keyboardMetricsFor(app.screen.width).height,
+      keyboardHeight: keyboardMetricsFor(app.screen.width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
     this.boardCellSize = initialLayout.cellSize;
@@ -227,7 +229,7 @@ export class GameScene {
       height,
       boardSize: this.options.boardSize,
       insets,
-      keyboardHeight: keyboardMetricsFor(width).height,
+      keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
     this.hud.layout(width);
@@ -252,8 +254,10 @@ export class GameScene {
     this.btnPass.position.set(startX + (layout.controlWidth + gap), layout.controlY);
     this.btnHistory.position.set(startX + (layout.controlWidth + gap) * 2, layout.controlY);
     this.btnOk.position.set(startX + (layout.controlWidth + gap) * 3, layout.controlY);
-    this.keyboard.setWidth(layout.keyboardWidth, layout.keyboardRows);
+    this.keyboard.applyMetrics(layout.keyboard, layout.keyboardWidth);
     this.keyboard.position.set(layout.keyboardX, layout.keyboardY);
+    this.view.addChild(this.unfitNotice);
+    this.unfitNotice.update(width, height, layout.fits ? null : (layout.unfitReason ?? 'board-too-wide'));
     // Оверлей конца партии перестраивается под новые размеры экрана.
     if (this.gameOverOverlay !== null) {
       this.view.removeChild(this.gameOverOverlay);
