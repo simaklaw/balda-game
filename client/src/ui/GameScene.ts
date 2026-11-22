@@ -17,6 +17,8 @@ import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { ScrambleText } from './ScrambleText';
+import { bestWord } from './bestWord';
+import { letterSalute } from './salute';
 import { DISPLAY_FONT, FONT_FAMILY, palette } from '../theme';
 import { shouldReduceMotion } from '../perf';
 
@@ -674,6 +676,13 @@ export class GameScene {
     {
       const [me, bot] = [this.controller.game.players[0]!.score, this.controller.game.players[1]!.score];
       sound.play(me > bot ? 'win' : me < bot ? 'lose' : 'draw');
+      if (me > bot) {
+        const word = bestWord(this.controller.game.history, 0);
+        setTimeout(() => {
+          if (this.destroyed) return;
+          letterSalute(this.view, this.app.screen.width, this.app.screen.height, word, this.boardCellSize);
+        }, 320);
+      }
     }
     this.timer.stop();
     // Результат фиксируется один раз, до показа оверлея (для локального рейтинга).

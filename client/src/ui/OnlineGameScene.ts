@@ -16,6 +16,8 @@ import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { shouldReduceMotion } from '../perf';
 import { ScrambleText } from './ScrambleText';
+import { bestWord } from './bestWord';
+import { letterSalute } from './salute';
 import { DISPLAY_FONT, FONT_FAMILY, palette } from '../theme';
 
 export interface OnlineGameSceneCallbacks {
@@ -528,6 +530,13 @@ export class OnlineGameScene {
     this.gameOverShown = true;
     const you = this.state.you;
     sound.play(msg.winner === null ? 'draw' : msg.winner === you ? 'win' : 'lose');
+    if (msg.winner !== null && msg.winner === you) {
+      const word = bestWord(this.state.history, you);
+      setTimeout(() => {
+        if (this.destroyed) return;
+        letterSalute(this.view, this.app.screen.width, this.app.screen.height, word, this.boardCellSize);
+      }, 320);
+    }
     const winner = msg.winner;
     const over = gameOverText(winner === null ? null : winner === you ? 0 : 1, msg.reason);
     const titleColor =

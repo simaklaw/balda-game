@@ -41,16 +41,18 @@ async function loadFonts(): Promise<void> {
       try {
         const face = new FontFace(family, `url(./fonts/${file})`, desc);
         document.fonts.add(await face.load());
-      } catch {
-        /* запасной шрифт */
+      } catch (err) {
+        console.warn(`[fonts] не загружен ${file}, остаётся запасной шрифт`, err);
       }
     }),
   );
 }
 
 async function bootstrap(): Promise<void> {
+  // Шрифты грузятся параллельно с инициализацией платформы.
+  const fontsReady = loadFonts();
   const adapter = await createAdapter();
-  await loadFonts();
+  await fontsReady;
 
   try {
     const saved = await adapter.storage.get('balda.theme');
