@@ -214,6 +214,7 @@ export class GameScene {
     document.addEventListener('visibilitychange', this.onVisibility);
 
     this.timer.startTurn(0, performance.now());
+    (window as unknown as { __scene: GameScene }).__scene = this;
     app.ticker.add(this.onTicker);
     this.refresh();
   }
