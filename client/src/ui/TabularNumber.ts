@@ -1,4 +1,5 @@
 import { Container, Text } from 'pixi.js';
+import type { TextStyleOptions } from 'pixi.js';
 import { DISPLAY_FONT } from '../theme';
 
 /**
@@ -27,7 +28,7 @@ export class TabularNumber extends Container {
     this.setValue(0);
   }
 
-  private style(): ConstructorParameters<typeof Text>[0]['style'] {
+  private style(): TextStyleOptions {
     return {
       fontFamily: DISPLAY_FONT,
       fontSize: this.size,
