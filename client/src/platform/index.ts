@@ -4,10 +4,14 @@ import { loadYandexSdk, YandexAdapter } from './yandex';
 import { VKAdapter } from './vk';
 import type { VkBridgeApi } from './vk';
 import { TelegramAdapter, getTelegramWebApp } from './telegram';
+import { buildTarget, resolvePlatform } from './target';
 
+export { buildTarget, parseTarget, resolvePlatform } from './target';
 export type {
+  CapabilityResult,
   LeaderboardRow,
   PlatformAdapter,
+  PlatformCapabilities,
   PlatformId,
   PlatformLeaderboards,
   PlatformProfile,
@@ -46,12 +50,13 @@ export function shouldShowInterstitial(
 
 /** Создаёт адаптер платформы; при любом сбое молча откатываемся на веб. */
 export async function createAdapter(): Promise<PlatformAdapter> {
-  let hint: PlatformId;
+  let detected: PlatformId;
   try {
-    hint = detectPlatform(window.location.href, navigator.userAgent);
+    detected = detectPlatform(window.location.href, navigator.userAgent);
   } catch {
-    hint = 'web';
+    detected = 'web';
   }
+  const hint = resolvePlatform(buildTarget(), detected);
   if (hint === 'yandex') {
     const sdk = await loadYandexSdk();
     if (sdk !== null) return new YandexAdapter(sdk);

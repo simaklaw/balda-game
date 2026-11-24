@@ -438,3 +438,57 @@ describe('YandexAdapter.leaderboards', () => {
     await expect(adapter.leaderboards.getTopScores()).resolves.toBeNull();
   });
 });
+
+import { parseTarget, resolvePlatform, buildTarget } from '../src/platform/target';
+import { WebAdapter } from '../src/platform/web';
+import type { PlatformAdapter } from '../src/platform';
+
+describe('цель сборки', () => {
+  it('parseTarget принимает только известные цели', () => {
+    expect(parseTarget('yandex')).toBe('yandex');
+    expect(parseTarget('ok')).toBe('ok');
+    expect(parseTarget('windows')).toBe('web');
+    expect(parseTarget(undefined)).toBe('web');
+  });
+
+  it('в тестах без define цель — web', () => {
+    expect(buildTarget()).toBe('web');
+  });
+
+  it('явная цель сборки сильнее детектора; web-сборка доверяет детектору', () => {
+    expect(resolvePlatform('ok', 'vk')).toBe('ok');
+    expect(resolvePlatform('telegram', 'web')).toBe('telegram');
+    expect(resolvePlatform('web', 'vk')).toBe('vk');
+    expect(resolvePlatform('web', 'web')).toBe('web');
+  });
+});
+
+describe('capabilities', () => {
+  it('web без SDK: нет профиля, рекламы, лидербордов и облака', () => {
+    const c = new WebAdapter().capabilities;
+    expect(c.profile).toBe(false);
+    expect(c.ads).toBe(false);
+    expect(c.leaderboards).toBe(false);
+    expect(c.cloudStorage).toBe(false);
+  });
+
+  it('Yandex: лидерборды и реклама, но не приглашения', () => {
+    const adapter = new YandexAdapter({} as YandexSdk);
+    expect(adapter.capabilities.leaderboards).toBe(true);
+    expect(adapter.capabilities.invite).toBe('none');
+    expect(adapter.leaderboards).toBeDefined();
+  });
+
+  it('VK: окно приглашения заявлено только вместе с реальным social', () => {
+    const adapter = new VKAdapter({ send: async () => ({}) } as unknown as VkBridgeApi);
+    expect(adapter.capabilities.invite).toBe('invite-dialog');
+    expect(adapter.social).toBeDefined();
+  });
+
+  it('Telegram: приглашений и рекламы в адаптере нет — флаги это честно говорят', () => {
+    const adapter = new TelegramAdapter({ ready: () => undefined } as unknown as TelegramWebAppLike);
+    expect(adapter.capabilities.invite).toBe('none');
+    expect(adapter.capabilities.ads).toBe(false);
+    expect((adapter as PlatformAdapter).social).toBeUndefined();
+  });
+});

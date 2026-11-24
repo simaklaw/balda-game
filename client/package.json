@@ -6,6 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:web": "tsc --noEmit && vite build --mode web",
+    "build:yandex": "tsc --noEmit && vite build --mode yandex",
+    "build:vk": "tsc --noEmit && vite build --mode vk",
+    "build:telegram": "tsc --noEmit && vite build --mode telegram",
+    "build:ok": "tsc --noEmit && vite build --mode ok",
     "preview": "vite preview"
   },
   "dependencies": {

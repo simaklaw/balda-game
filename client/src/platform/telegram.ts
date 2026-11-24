@@ -1,4 +1,4 @@
-import type { PlatformAdapter, PlatformId, PlatformStorage } from './types';
+import type { PlatformAdapter, PlatformCapabilities, PlatformId, PlatformStorage } from './types';
 
 /** Сколько ждём ответ CloudStorage, прежде чем уйти в фолбэк на localStorage. */
 export const TG_STORAGE_TIMEOUT_MS = 3000;
@@ -45,6 +45,7 @@ export function getTelegramWebApp(): TelegramWebAppLike | null {
  */
 export class TelegramAdapter implements PlatformAdapter {
   readonly id: PlatformId = 'telegram';
+  readonly capabilities: PlatformCapabilities = { invite: 'none', profile: true, leaderboards: false, ads: false, cloudStorage: true };
   private readonly webApp: TelegramWebAppLike;
   private readonly storageTimeoutMs: number;
 

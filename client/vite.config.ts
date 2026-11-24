@@ -1,20 +1,50 @@
+import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import type { Plugin } from 'vite';
 
-export default defineConfig({
-  // Относительные пути обязательны для zip-архивов Яндекс/VK/OK:
-  // площадки хостят игру во вложенном каталоге, абсолютные пути
-  // уходят в корень чужого origin и дают белый экран.
-  base: './',
-  resolve: {
-    alias: {
-      '@balda/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
+/** Площадочные режимы сборки: `vite build --mode <цель>`. Остальное (production) — обычная сборка. */
+const TARGETS = ['web', 'yandex', 'vk', 'telegram', 'ok'] as const;
+type Target = (typeof TARGETS)[number];
+
+/** Кладёт в сборку build-info.json с целью: check-dist сверяет метку с каталогом. */
+function buildInfo(target: Target, outDir: string): Plugin {
+  return {
+    name: 'balda-build-info',
+    apply: 'build',
+    closeBundle() {
+      writeFileSync(join(outDir, 'build-info.json'), JSON.stringify({ target }) + '\n');
     },
-  },
-  build: {
-    outDir: 'dist',
-    target: 'es2019', // запас по старым Android WebView
-    sourcemap: false,
-    chunkSizeWarningLimit: 1200,
-  },
+  };
+}
+
+export default defineConfig(({ mode }) => {
+  const explicit = (TARGETS as readonly string[]).includes(mode);
+  const target: Target = explicit ? (mode as Target) : 'web';
+  // Обычный `npm run build` остаётся в dist (его ждут Docker/CI); площадочные — в dist/<цель>.
+  const outDir = explicit ? `dist/${target}` : 'dist';
+  return {
+    // Относительные пути обязательны для zip-архивов Яндекс/VK/OK:
+    // площадки хостят игру во вложенном каталоге, абсолютные пути
+    // уходят в корень чужого origin и дают белый экран.
+    base: './',
+    define: {
+      // Цель сборки только для явных площадочных режимов; в обычной сборке — web с детектором.
+      __BALDA_PLATFORM__: JSON.stringify(explicit ? target : 'web'),
+    },
+    resolve: {
+      alias: {
+        '@balda/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
+      },
+    },
+    plugins: [buildInfo(target, resolve(outDir))],
+    build: {
+      outDir,
+      emptyOutDir: true,
+      target: 'es2019', // запас по старым Android WebView
+      sourcemap: false,
+      chunkSizeWarningLimit: 1200,
+    },
+  };
 });
