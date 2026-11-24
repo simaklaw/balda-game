@@ -441,6 +441,7 @@ describe('YandexAdapter.leaderboards', () => {
 
 import { parseTarget, resolvePlatform, buildTarget } from '../src/platform/target';
 import { WebAdapter } from '../src/platform/web';
+import type { PlatformAdapter } from '../src/platform';
 
 describe('цель сборки', () => {
   it('parseTarget принимает только известные цели', () => {
@@ -488,6 +489,6 @@ describe('capabilities', () => {
     const adapter = new TelegramAdapter({ ready: () => undefined } as unknown as TelegramWebAppLike);
     expect(adapter.capabilities.invite).toBe('none');
     expect(adapter.capabilities.ads).toBe(false);
-    expect(adapter.social).toBeUndefined();
+    expect((adapter as PlatformAdapter).social).toBeUndefined();
   });
 });
