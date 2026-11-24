@@ -1,4 +1,13 @@
-import type { LeaderboardRow, PlatformAdapter, PlatformCapabilities, PlatformId, PlatformLeaderboards, PlatformProfile, PlatformStorage } from './types';
+import type {
+  AuthProof,
+  LeaderboardRow,
+  PlatformAdapter,
+  PlatformCapabilities,
+  PlatformId,
+  PlatformLeaderboards,
+  PlatformProfile,
+  PlatformStorage,
+} from './types';
 
 // SDK отдаётся с домена самой игры на площадке Яндекса (см. docs.yandex.ru).
 const SDK_URL = '/sdk.js';
@@ -106,6 +115,13 @@ export class YandexAdapter implements PlatformAdapter {
     } catch {
       return null;
     }
+  }
+
+  /** Сервер не проверяет подпись Яндекса: это непроверенный идентификатор, рейтинг не выдаётся. */
+  async getAuthProof(): Promise<AuthProof | null> {
+    const profile = await this.getProfile();
+    if (profile === null || profile.id === null) return null;
+    return { provider: 'yandex', externalId: profile.id };
   }
 
   async getProfile(): Promise<PlatformProfile | null> {

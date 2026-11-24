@@ -1,5 +1,13 @@
 import { buildInviteLink } from './social';
-import type { PlatformAdapter, PlatformCapabilities, PlatformId, PlatformProfile, PlatformSocial, PlatformStorage } from './types';
+import type {
+  AuthProof,
+  PlatformAdapter,
+  PlatformCapabilities,
+  PlatformId,
+  PlatformProfile,
+  PlatformSocial,
+  PlatformStorage,
+} from './types';
 
 /**
  * Минимальный интерфейс vk-bridge, который мы используем.
@@ -37,6 +45,17 @@ export class VKAdapter implements PlatformAdapter {
       await this.bridge.send('VKWebAppInit');
     } catch {
       /* не критично */
+    }
+  }
+
+  /** Параметры запуска мини-аппа (vk_* и sign) — сервер проверяет подпись секретом приложения. */
+  async getAuthProof(): Promise<AuthProof | null> {
+    try {
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      if (!search.includes('sign=') || search.length > 4096) return null;
+      return { provider: 'vk', proof: search.replace(/^\?/, '') };
+    } catch {
+      return null;
     }
   }
 

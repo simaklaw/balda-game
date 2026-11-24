@@ -273,7 +273,11 @@ async function bootstrap(): Promise<void> {
             ),
         },
         adapter.id,
-        { social: adapter.social, launchRoom: takeLaunchRoom() },
+        {
+          social: adapter.social,
+          launchRoom: takeLaunchRoom(),
+          getAuthProof: adapter.getAuthProof?.bind(adapter),
+        },
       ),
     );
   };

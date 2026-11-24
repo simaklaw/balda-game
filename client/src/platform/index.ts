@@ -8,6 +8,7 @@ import { buildTarget, resolvePlatform } from './target';
 
 export { buildTarget, parseTarget, resolvePlatform } from './target';
 export type {
+  AuthProof,
   CapabilityResult,
   LeaderboardRow,
   PlatformAdapter,

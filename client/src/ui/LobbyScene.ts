@@ -2,8 +2,9 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import { NetClient } from '../net/NetClient';
 import type { SessionStore } from '../net/NetClient';
 import { detectWsOverride, resolveWsUrl } from '../net/wsUrl';
-import type { AuthProvider, PlayerProfile, RoomState, ServerMessage } from '../net/protocol';
-import type { PlatformId, PlatformSocial } from '../platform/types';
+import { authWithFallback } from '../net/authFlow';
+import type { PlayerProfile, RoomState, ServerMessage } from '../net/protocol';
+import type { AuthProof, PlatformId, PlatformSocial } from '../platform/types';
 import { Button } from './Button';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
@@ -19,6 +20,8 @@ export interface LobbyExtras {
   social?: PlatformSocial;
   /** Код комнаты из ссылки-приглашения: входим автоматически. */
   launchRoom?: string | null;
+  /** Доказательство входа от адаптера площадки (проверяет только сервер). */
+  getAuthProof?: () => Promise<AuthProof | null>;
 }
 
 /** Сколько ждём ответ сервера на запрос профиля. */
@@ -35,7 +38,7 @@ export class LobbyScene {
   private readonly callbacks: LobbySceneCallbacks;
   private readonly store: SessionStore | undefined;
   private readonly playerName: string;
-  private readonly platformId: PlatformId;
+  private readonly getAuthProof: (() => Promise<AuthProof | null>) | undefined;
   private readonly title: Text;
   private readonly statusText: Text;
   private readonly btnQuick: Button;
@@ -59,15 +62,15 @@ export class LobbyScene {
     playerName: string,
     store: SessionStore | undefined,
     callbacks: LobbySceneCallbacks,
-    platformId: PlatformId = 'web',
+    _platformId: PlatformId = 'web',
     extras: LobbyExtras = {},
   ) {
     this.social = extras.social;
+    this.getAuthProof = extras.getAuthProof;
     this.app = app;
     this.playerName = playerName;
     this.store = store;
     this.callbacks = callbacks;
-    this.platformId = platformId;
 
     this.title = new Text({
       text: 'ОНЛАЙН',
@@ -242,26 +245,28 @@ export class LobbyScene {
     return net;
   }
 
-  /**
-   * Пока proof/externalId площадок не подключены на клиенте — всегда guest.
-   * platformId сохранён для следующего шага (VK/TG/Yandex proof).
-   */
-  private authProvider(): AuthProvider {
-    void this.platformId;
-    return 'guest';
-  }
-
-  /** Вход перед матчем (сервер требует auth). */
+  /** Вход перед матчем (сервер требует auth): доказательство площадки, при отказе — гость. */
   private async ensureAuth(net: NetClient): Promise<boolean> {
     this.setStatus('Вход…');
-    const result = await net.authenticate({
-      provider: this.authProvider(),
-      name: this.playerName,
-    });
-    if (!result.ok) {
-      this.setStatus(result.message);
+    let proof: AuthProof | null = null;
+    try {
+      proof = (await this.getAuthProof?.()) ?? null;
+    } catch {
+      proof = null;
+    }
+    const outcome = await authWithFallback(proof, (p) =>
+      net.authenticate({
+        provider: p.provider,
+        name: this.playerName,
+        proof: p.proof,
+        externalId: p.externalId,
+      }),
+    );
+    if (!outcome.ok) {
+      this.setStatus(outcome.notice ?? 'Не удалось войти');
       return false;
     }
+    if (outcome.notice !== undefined) this.setStatus(outcome.notice);
     return true;
   }
 
