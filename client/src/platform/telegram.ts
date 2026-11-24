@@ -1,4 +1,4 @@
-import type { PlatformAdapter, PlatformCapabilities, PlatformId, PlatformStorage } from './types';
+import type { AuthProof, PlatformAdapter, PlatformCapabilities, PlatformId, PlatformStorage } from './types';
 
 /** Сколько ждём ответ CloudStorage, прежде чем уйти в фолбэк на localStorage. */
 export const TG_STORAGE_TIMEOUT_MS = 3000;
@@ -11,6 +11,8 @@ export const TG_STORAGE_TIMEOUT_MS = 3000;
 export interface TelegramWebAppLike {
   ready(): void;
   expand?(): void;
+  /** Сырая подписанная строка запуска — именно её проверяет сервер (не initDataUnsafe). */
+  initData?: string;
   initDataUnsafe?: {
     user?: { first_name?: unknown; last_name?: unknown; username?: unknown };
   };
@@ -61,6 +63,12 @@ export class TelegramAdapter implements PlatformAdapter {
     } catch {
       /* не критично */
     }
+  }
+
+  async getAuthProof(): Promise<AuthProof | null> {
+    const raw = this.webApp.initData;
+    if (typeof raw !== 'string' || raw === '' || raw.length > 4096) return null;
+    return { provider: 'telegram', proof: raw };
   }
 
   async getPlayerName(): Promise<string | null> {

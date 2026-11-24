@@ -29,6 +29,19 @@ export interface PlatformLeaderboards {
   getTopScores(limit?: number): Promise<LeaderboardRow[] | null>;
 }
 
+/**
+ * Исходное доказательство входа для сервера. Это НЕ «пользователь проверен»:
+ * подпись проверяет только backend своим секретом. Клиент ничего не утверждает
+ * от себя (имя и аватар — только для показа).
+ */
+export interface AuthProof {
+  readonly provider: 'guest' | 'vk' | 'ok' | 'telegram' | 'yandex';
+  /** telegram: сырой initData; vk/ok: строка параметров запуска с подписью. */
+  readonly proof?: string;
+  /** yandex: id игрока (сервером не подтверждается — гостевой режим без рейтинга). */
+  readonly externalId?: string;
+}
+
 /** Профиль игрока на площадке: имя и аватар (если площадка их отдаёт). */
 export interface PlatformProfile {
   /** Стабильный id игрока на площадке (если есть). */
@@ -80,6 +93,8 @@ export interface PlatformAdapter {
   ready(): Promise<void>;
   /** Имя игрока или null (не авторизован / площадка не поддерживает). */
   getPlayerName(): Promise<string | null>;
+  /** Доказательство входа для сервера; null — площадка его не даёт (играем гостем). */
+  getAuthProof?(): Promise<AuthProof | null>;
   /** Имя и аватар игрока; null — площадка их не отдаёт. */
   getProfile?(): Promise<PlatformProfile | null>;
   /** Приглашение друзей (только площадки с таким API). */
