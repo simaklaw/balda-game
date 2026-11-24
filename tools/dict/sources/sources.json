@@ -1,7 +1,8 @@
 {
   "opencorpora": {
     "file": "dictionary.txt (Kaggle rtatman/opencorpora-russian, дамп OpenCorpora 2019)",
-    "license": "OpenCorpora указывает CC BY-SA без версии; карточка Kaggle конфликтует: поле 4.0, описание ссылается на 3.0; права загрузившего менять upstream-лицензию не подтверждены",
+    "license": "OpenCorpora reports CC BY-SA; Kaggle snapshot metadata conflicts on version (3.0/4.0). Project owner confirms that the required use permissions are in place; no specific upstream version is asserted here.",
+    "rightsStatus": "Use permission confirmed by project owner; see LICENSE-DATA and NOTICE.md.",
     "rawBytes": 282218054,
     "rawSha256": "02f58cf44b9cb1d3001f945836ced46dacf7630a9f3b79ddca6802001f36cc4b",
     "url": "https://opencorpora.org/"
@@ -11,6 +12,13 @@
     "license": "CC BY-SA 4.0",
     "rawSha256": "c388f9e6dde51932832be8d7e9afdbe9f0acee72fcf70677f0fe25ea61293c84",
     "url": "https://github.com/Badestrand/russian-dictionary"
+  },
+  "efremova-definitions": {
+    "file": "russian_nouns_with_definition.json (provided Russian-Nouns archive; Efremova-based definitions)",
+    "rightsStatus": "Use and redistribution permission confirmed by project owner; see LICENSE-DATA and NOTICE.md.",
+    "rawBytes": 12468418,
+    "rawSha256": "4c460084ae4e4c06f79fe211ab15f61cb6223a219b58b4d6b6999b1ff51e07dd",
+    "url": "https://github.com/Harrix/Russian-Nouns"
   },
   "wiktionary-titles": {
     "file": "russian_dictionary.txt (EgorTatarnikov/rus_dict_wiktionary: заголовки с русским разделом, дамп ruwiktionary 2026-02)",

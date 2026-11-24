@@ -63,4 +63,41 @@ describe('lookupWord', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network unavailable')));
     await expect(lookupWord('неизвестное')).resolves.toBeNull();
   });
+
+  it('сначала использует локальные данные, сохраняет варианты и запрашивает Wiktionary для пропуска', async () => {
+    vi.stubGlobal('document', { baseURI: 'https://balda.example/game/' });
+    const cache = new Map([['balda.def.слово', JSON.stringify(['устаревший ответ Wiktionary'])]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => cache.get(key) ?? null,
+      setItem: (key: string, value: string) => cache.set(key, value),
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/dict/definitions.json')) {
+        return {
+          ok: true,
+          json: async () => ({ слово: ['локальное толкование', 'второй вариант'] }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ru: [{ definitions: [{ definition: 'Толкование из API' }] }] }),
+      } as Response;
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(lookupWord('СЛОВО')).resolves.toEqual({
+      word: 'слово',
+      definitions: ['локальное толкование', 'второй вариант'],
+      source: 'efremova',
+    });
+    await expect(lookupWord('запасное')).resolves.toEqual({
+      word: 'запасное',
+      definitions: ['Толкование из API'],
+      source: 'wiktionary',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(decodeURIComponent(String(fetchMock.mock.calls[1]?.[0]))).toContain('/api/rest_v1/page/definition/запасное');
+  });
 });

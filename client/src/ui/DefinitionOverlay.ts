@@ -6,7 +6,7 @@ import { Button } from './Button';
 import { safeInsets } from './safeArea';
 import { FONT_FAMILY, palette } from '../theme';
 
-/** Толкование слова из Викисловаря (REST, с кэшем) в модальной панели поверх parent. */
+/** Толкование слова из локального словаря или Wiktionary в модальной панели поверх parent. */
 export function showDefinitionOverlay(app: Application, parent: Container, word: string): void {
   const insets = safeInsets();
   const width = app.screen.width;
@@ -47,8 +47,9 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   source.anchor.set(0.5);
   source.eventMode = 'static';
   source.cursor = 'pointer';
+  let sourceUrl = 'https://ru.wiktionary.org/wiki/' + encodeURIComponent(word);
   source.on('pointertap', () => {
-    window.open('https://ru.wiktionary.org/wiki/' + encodeURIComponent(word), '_blank', 'noopener,noreferrer');
+    window.open(sourceUrl, '_blank', 'noopener,noreferrer');
   });
   overlay.addChild(source);
   const btnClose = new Button({
@@ -78,13 +79,20 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
     source.position.set(width / 2, panelY + need - 70);
     btnClose.position.set(panelX + 15, panelY + need - 52);
   };
-  render('Ищем в Викисловаре…');
+  render('Ищем локальное толкование…');
   void lookupWord(word)
     .then((definition) => {
       if (body.destroyed) return;
       if (definition === null) {
         render('Определение не найдено.\nПроверьте подключение или откройте статью Викисловаря.');
         return;
+      }
+      if (definition.source === 'efremova') {
+        source.text = 'Источник: Ефремова · Harrix/Russian-Nouns ↗';
+        sourceUrl = 'https://github.com/Harrix/Russian-Nouns';
+      } else {
+        source.text = 'Источник: Викисловарь · CC BY-SA 4.0 ↗';
+        sourceUrl = 'https://ru.wiktionary.org/wiki/' + encodeURIComponent(word);
       }
       render(definition.definitions.map((item, index) => index + 1 + '. ' + item).join('\n'));
     })

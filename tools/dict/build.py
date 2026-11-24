@@ -113,6 +113,7 @@ def build():
     manifest = {
         "sources": [
             {"name": "OpenCorpora (контур A: леммы + морфология)", "license": meta["opencorpora"]["license"],
+             "rightsStatus": meta["opencorpora"]["rightsStatus"],
              "url": meta["opencorpora"]["url"], "rawSha256": meta["opencorpora"]["rawSha256"],
              "committedExtract": "tools/dict/sources/oc-extract.tsv", "sha256": files["oc-extract.tsv"]},
             {"name": "Harrix/Russian-Nouns (кандидаты; основа — ODict/Ефремова)", "license": "MIT",

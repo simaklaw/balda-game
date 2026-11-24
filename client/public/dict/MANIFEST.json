@@ -2,7 +2,8 @@
   "sources": [
     {
       "name": "OpenCorpora (контур A: леммы + морфология)",
-      "license": "OpenCorpora указывает CC BY-SA без версии; карточка Kaggle конфликтует: поле 4.0, описание ссылается на 3.0; права загрузившего менять upstream-лицензию не подтверждены",
+      "license": "OpenCorpora reports CC BY-SA; Kaggle snapshot metadata conflicts on version (3.0/4.0). Project owner confirms that the required use permissions are in place; no specific upstream version is asserted here.",
+      "rightsStatus": "Use permission confirmed by project owner; see LICENSE-DATA and NOTICE.md.",
       "url": "https://opencorpora.org/",
       "rawSha256": "02f58cf44b9cb1d3001f945836ced46dacf7630a9f3b79ddca6802001f36cc4b",
       "committedExtract": "tools/dict/sources/oc-extract.tsv",

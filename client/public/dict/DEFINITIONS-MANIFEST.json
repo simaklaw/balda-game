@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "name": "Russian-Nouns / Efremova definitions",
+    "url": "https://github.com/Harrix/Russian-Nouns",
+    "archiveMember": "Russian-Nouns-main/dist/russian_nouns_with_definition.json",
+    "rightsStatus": "Use and redistribution permission confirmed by project owner; see NOTICE.md and LICENSE-DATA.",
+    "sha256": "4c460084ae4e4c06f79fe211ab15f61cb6223a219b58b4d6b6999b1ff51e07dd",
+    "bytes": 12468418
+  },
+  "normalization": "lowercase; ё → е; NFC-equivalent Russian headwords are merged by normalized key",
+  "limits": {
+    "maxDefinitionsPerWord": 8,
+    "maxDefinitionLength": 350,
+    "truncationSuffix": "…"
+  },
+  "counts": {
+    "gameWords": 67296,
+    "wordsWithDefinitions": 47642,
+    "coverageRatio": 0.707947,
+    "definitionVariants": 47813,
+    "wordsWithMultipleDefinitions": 171
+  },
+  "output": {
+    "file": "definitions.json",
+    "sha256": "6d95aeb899c627a583524d92f7274e127391211f79a5dfc9cc5a7b71ef29f295",
+    "bytes": 8806103
+  }
+}
