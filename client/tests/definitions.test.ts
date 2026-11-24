@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { formatDefinitions, stripHtml } from '../src/dict/definitions';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { formatDefinitions, lookupWord, stripHtml } from '../src/dict/definitions';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('stripHtml', () => {
   it('убирает теги и раскодирует entities', () => {
@@ -51,5 +55,12 @@ describe('formatDefinitions', () => {
     const truncated = formatDefinitions(long)[0] ?? '';
     expect(truncated).toHaveLength(200);
     expect(truncated.endsWith('…')).toBe(true);
+  });
+});
+
+describe('lookupWord', () => {
+  it('возвращает null, а не выбрасывает ошибку при сетевом сбое', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network unavailable')));
+    await expect(lookupWord('неизвестное')).resolves.toBeNull();
   });
 });

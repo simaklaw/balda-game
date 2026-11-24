@@ -109,7 +109,13 @@ export async function lookupWord(rawWord: string): Promise<WordDefinition | null
   }
   const candidates = word.includes('е') ? [word, word.replace(/е/g, 'ё')] : [word];
   for (const candidate of candidates) {
-    const res = await fetchJson(WIKTIONARY_API + encodeURIComponent(candidate));
+    let res: { ok: boolean; status: number; json: unknown };
+    try {
+      res = await fetchJson(WIKTIONARY_API + encodeURIComponent(candidate));
+    } catch {
+      // Ошибки сети/тайм-аута не кэшируем: при следующей попытке сеть может работать.
+      return null;
+    }
     if (res.status === 404) continue;
     if (!res.ok) return null;
     const definitions = formatDefinitions(res.json);
