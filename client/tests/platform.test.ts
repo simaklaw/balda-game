@@ -18,13 +18,12 @@ describe('detectPlatform', () => {
     expect(detectPlatform('https://example.com/', 'Mozilla/5.0 (Linux; YaApp_Android/23.11)')).toBe('yandex');
   });
 
-  it('распознаёт VK Mini Apps по URL', () => {
+  it('распознаёт VK Mini Apps по URL и не смешивает их с OK', () => {
     expect(detectPlatform('https://vk.com/app123', 'Mozilla/5.0')).toBe('vk');
     expect(detectPlatform('https://vk.ru/app123', 'Mozilla/5.0')).toBe('vk');
     expect(detectPlatform('https://example.com/?vk_app_id=51234567', 'Mozilla/5.0')).toBe('vk');
-    // OK: новые игры публикуются только через VK Mini Apps — запуск с ok.ru
-    // обслуживает тот же VK-адаптер.
-    expect(detectPlatform('https://ok.ru/game/123', 'Mozilla/5.0')).toBe('vk');
+    // Отдельное распознавание не означает, что официальный OK-адаптер уже подключён.
+    expect(detectPlatform('https://ok.ru/game/123', 'Mozilla/5.0')).toBe('ok');
   });
 
   it('распознаёт Telegram Mini Apps по URL', () => {

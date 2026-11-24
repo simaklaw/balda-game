@@ -582,9 +582,9 @@ export class GameScene {
     const width = this.app.screen.width;
     const height = this.app.screen.height;
     const history = this.controller.game.history;
-    const lineHeight = 22;
+    const lineHeight = 42;
     const fontSize = 15;
-    const maxVisible = Math.max(4, Math.floor((height - 280) / lineHeight));
+    const maxVisible = Math.max(1, Math.floor((height - 300) / lineHeight));
     const visible = history.slice(-maxVisible);
     const overlay = new Container();
     overlay.eventMode = 'static';
@@ -626,19 +626,37 @@ export class GameScene {
           ' (+' +
           entry.points +
           ')';
+        const rowY = panelY + 60 + i * lineHeight;
         const line = new Text({
           text: lineText,
-          style: { fontFamily: FONT_FAMILY, fontSize, fill: palette().text, lineHeight },
+          style: {
+            fontFamily: FONT_FAMILY,
+            fontSize,
+            fill: palette().text,
+            wordWrap: true,
+            wordWrapWidth: panelWidth - 88,
+          },
         });
-        line.anchor.set(0.5, 0);
-        line.position.set(width / 2, panelY + 60 + i * lineHeight);
+        line.anchor.set(0, 0.5);
+        line.position.set(panelX + 18, rowY + lineHeight / 2);
         line.eventMode = 'static';
         line.cursor = 'pointer';
         line.on('pointertap', () => this.showDefinition(entry.word));
         overlay.addChild(line);
+        const definitionButton = new Button({
+          caption: '?',
+          sfx: 'none',
+          width: 40,
+          height: 40,
+          fontSize: 17,
+          color: palette().accent,
+          onTap: () => this.showDefinition(entry.word),
+        });
+        definitionButton.position.set(panelX + panelWidth - 55, rowY + 1);
+        overlay.addChild(definitionButton);
       });
       const tapHint = new Text({
-        text: 'Нажмите на ход, чтобы увидеть толкование слова',
+        text: 'Нажмите «?» у слова, чтобы открыть толкование',
         style: { fontFamily: FONT_FAMILY, fontSize: 12, fill: palette().textDim },
       });
       tapHint.anchor.set(0.5);
@@ -796,4 +814,3 @@ export class GameScene {
     this.view.destroy({ children: true });
   }
 }
-

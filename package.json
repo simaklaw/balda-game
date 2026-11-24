@@ -14,26 +14,28 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "verify": "npm run lint && npm run typecheck && npm test && npm run build && node scripts/check-dist.mjs && npm run dict:test && npm run dict:verify && npm run dict:kpi",
-    "build": "npm run build --workspace client",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build && node scripts/check-dist.mjs && npm run dict:test && npm run dict:verify && npm run dict:kpi && npm run dict:definitions:verify",
+    "build": "npm run dict:definitions:build && npm run build --workspace client",
     "start:server": "npm run start --workspace server",
     "smoke": "node scripts/smoke.mjs",
     "dict:build": "python3 -I tools/dict/build.py",
     "dict:verify": "python3 -I tools/dict/verify.py",
     "dict:test": "python3 -I -m unittest discover -s tools/dict -p 'test_*.py'",
-    "dict:kpi": "node scripts/dict-kpi.mjs"
+    "dict:kpi": "node scripts/dict-kpi.mjs",
+    "dict:definitions:build": "python3 -I tools/dict/build_definitions.py",
+    "dict:definitions:verify": "python3 -I tools/dict/build_definitions.py --check"
   },
   "devDependencies": {
-    "@eslint/js": "^9.17.0",
-    "eslint": "^9.17.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
     "prettier": "^3.4.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "license": "MIT"
 }

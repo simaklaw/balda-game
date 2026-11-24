@@ -19,7 +19,7 @@ export class Metrics {
   /** Увеличить счётчик (по умолчанию на 1). Опциональные labels → Prometheus labels. */
   inc(name: string, deltaOrLabels: number | Record<string, string> = 1, maybeDelta = 1): void {
     let labels: Record<string, string> | undefined;
-    let delta = 1;
+    let delta: number;
     if (typeof deltaOrLabels === 'number') {
       delta = deltaOrLabels;
     } else {

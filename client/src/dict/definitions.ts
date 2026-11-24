@@ -1,15 +1,23 @@
-/** Толковый словарь: Викисловарь (REST API), загрузка по требованию, кэш в localStorage. */
+/** Локальные определения Ефремовой как резерв; для непокрытых слов — Wiktionary REST API. */
+
+export type DefinitionSource = 'efremova' | 'wiktionary';
 
 export interface WordDefinition {
   word: string;
   definitions: string[];
+  source: DefinitionSource;
 }
 
 const WIKTIONARY_API = 'https://ru.wiktionary.org/api/rest_v1/page/definition/';
 const CACHE_PREFIX = 'balda.def.';
 const FETCH_TIMEOUT_MS = 4000;
-const MAX_DEFINITIONS = 4;
+const MAX_LOCAL_DEFINITIONS = 8;
+const MAX_WIKTIONARY_DEFINITIONS = 4;
 const MAX_DEFINITION_LENGTH = 200;
+const LOCAL_DICTIONARY_PATH = 'dict/definitions.json';
+
+type LocalDictionary = Record<string, string[]>;
+let localDictionaryPromise: Promise<LocalDictionary | null> | null = null;
 
 function normalizeForLookup(word: string): string {
   return word.trim().toLowerCase().replace(/ё/g, 'е');
@@ -57,7 +65,7 @@ export function formatDefinitions(api: unknown): string[] {
       const text = stripHtml(raw);
       if (text === '' || result.includes(text)) continue;
       result.push(text.length > MAX_DEFINITION_LENGTH ? text.slice(0, MAX_DEFINITION_LENGTH - 1) + '…' : text);
-      if (result.length >= MAX_DEFINITIONS) return result;
+      if (result.length >= MAX_WIKTIONARY_DEFINITIONS) return result;
     }
   }
   return result;
@@ -83,6 +91,38 @@ function writeCache(word: string, definitions: string[]): void {
   }
 }
 
+async function loadLocalDictionary(): Promise<LocalDictionary | null> {
+  if (typeof document === 'undefined') return null;
+  if (localDictionaryPromise === null) {
+    localDictionaryPromise = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+      try {
+        const url = new URL(LOCAL_DICTIONARY_PATH, document.baseURI).href;
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) return null;
+        const payload: unknown = await response.json();
+        if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return null;
+        const dictionary: LocalDictionary = {};
+        for (const [key, value] of Object.entries(payload)) {
+          if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+            dictionary[key] = value.slice(0, MAX_LOCAL_DEFINITIONS);
+          }
+        }
+        return dictionary;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+  }
+  const result = await localDictionaryPromise;
+  // A transient network/hosting failure should be retried on a later lookup.
+  if (result === null) localDictionaryPromise = null;
+  return result;
+}
+
 async function fetchJson(url: string): Promise<{ ok: boolean; status: number; json: unknown }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -96,26 +136,47 @@ async function fetchJson(url: string): Promise<{ ok: boolean; status: number; js
 }
 
 /**
- * Толкование слова из Викисловаря. Слово в игре хранится с «е» вместо «ё»,
- * поэтому если страница не найдена, пробуем вариант с полным «ё»
- * (ёжик/слёзы). Отрицательный ответ (слова нет) кэшируется; сетевые сбои — нет.
+ * Сначала использует включённое в игру локальное толкование Ефремовой. Для слов,
+ * которых там нет, обращается к Wiktionary REST API и пробует варианты е/ё.
+ * Сетевые ошибки не кэшируются; локальные и успешные API-результаты кэшируются.
  */
 export async function lookupWord(rawWord: string): Promise<WordDefinition | null> {
   const word = normalizeForLookup(rawWord);
   if (word === '') return null;
-  const cached = readCache(word);
-  if (cached !== null) {
-    return cached.length > 0 ? { word, definitions: cached } : null;
+
+  const localCached = readCache('local.' + word);
+  if (localCached !== null && localCached.length > 0) {
+    return { word, definitions: localCached, source: 'efremova' };
   }
+
+  const localDictionary = await loadLocalDictionary();
+  const localDefinitions = localDictionary?.[word];
+  if (localDefinitions && localDefinitions.length > 0) {
+    writeCache('local.' + word, localDefinitions);
+    return { word, definitions: localDefinitions, source: 'efremova' };
+  }
+  const wiktionaryCached = readCache(word);
+  if (wiktionaryCached !== null && wiktionaryCached.length > 0) {
+    return { word, definitions: wiktionaryCached, source: 'wiktionary' };
+  }
+  // Negative Wiktionary responses are cached, but only after local fallback was tried.
+  if (wiktionaryCached !== null) return null;
+
   const candidates = word.includes('е') ? [word, word.replace(/е/g, 'ё')] : [word];
   for (const candidate of candidates) {
-    const res = await fetchJson(WIKTIONARY_API + encodeURIComponent(candidate));
+    let res: { ok: boolean; status: number; json: unknown };
+    try {
+      res = await fetchJson(WIKTIONARY_API + encodeURIComponent(candidate));
+    } catch {
+      // Ошибки сети/тайм-аута не кэшируем: при следующей попытке сеть может работать.
+      return null;
+    }
     if (res.status === 404) continue;
     if (!res.ok) return null;
     const definitions = formatDefinitions(res.json);
     if (definitions.length === 0) continue;
     writeCache(word, definitions);
-    return { word, definitions };
+    return { word, definitions, source: 'wiktionary' };
   }
   writeCache(word, []);
   return null;

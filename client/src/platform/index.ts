@@ -27,9 +27,9 @@ export function detectPlatform(rawUrl: string, userAgent: string): PlatformId {
   if (ua.includes('yandex') || ua.includes('yaapp')) return 'yandex';
   // VK Mini Apps: iframe-запуск содержит vk_app_id, обычные ссылки — vk.com/vk.ru.
   if (url.includes('vk_app_id') || url.includes('vk.com') || url.includes('vk.ru')) return 'vk';
-  // Одноклассники: новые игры публикуются только через VK Mini Apps,
-  // поэтому запуск с ok.ru обслуживает тот же VK-адаптер (vk-bridge).
-  if (url.includes('ok.ru')) return 'vk';
+  // OK распознаём отдельно; официального OK-адаптера в клиенте пока нет.
+  // Не вызываем VK Bridge на странице OK — createAdapter безопасно вернёт web fallback.
+  if (url.includes('ok.ru')) return 'ok';
   // Telegram Mini Apps: запуск через t.me или параметры tgWebApp* в URL/хэше.
   if (url.includes('t.me') || url.includes('telegram') || url.includes('tgwebapp')) return 'telegram';
   return 'web';
@@ -46,7 +46,7 @@ export function shouldShowInterstitial(
 
 /** Создаёт адаптер платформы; при любом сбое молча откатываемся на веб. */
 export async function createAdapter(): Promise<PlatformAdapter> {
-  let hint: PlatformId = 'web';
+  let hint: PlatformId;
   try {
     hint = detectPlatform(window.location.href, navigator.userAgent);
   } catch {
@@ -59,7 +59,7 @@ export async function createAdapter(): Promise<PlatformAdapter> {
   if (hint === 'vk') {
     try {
       // Динамический импорт: vk-bridge попадает в отдельный чанк и грузится
-      // только внутри VK/OK.
+      // только внутри VK.
       const mod = await import('@vkontakte/vk-bridge');
       return new VKAdapter(mod.default as unknown as VkBridgeApi);
     } catch {
@@ -71,6 +71,8 @@ export async function createAdapter(): Promise<PlatformAdapter> {
     const webApp = getTelegramWebApp();
     if (webApp !== null) return new TelegramAdapter(webApp);
   }
+  // Наличие OK-адаптера зависит от статуса приложения на платформе.
+  // До его реализации оставляем общий веб-режим, не имитируя VK-авторизацию.
   return new WebAdapter();
 }
 
