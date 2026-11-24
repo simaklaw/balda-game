@@ -48,12 +48,34 @@ export interface PlatformSocial {
 }
 
 /**
+ * Что платформа реально умеет. Игровой код опирается на эти флаги, а не на
+ * имя площадки; неподдерживаемое не подменяется фиктивным успехом.
+ */
+export interface PlatformCapabilities {
+  /** Как можно позвать друга: нет / только ссылка-«поделиться» / окно приглашения / выбор друга. */
+  readonly invite: 'none' | 'share-link' | 'invite-dialog' | 'friend-picker';
+  /** Отдаёт ли площадка имя и аватар игрока. */
+  readonly profile: boolean;
+  /** Нативный лидерборд площадки. */
+  readonly leaderboards: boolean;
+  /** Межстраничная реклама. */
+  readonly ads: boolean;
+  /** Облачное хранилище прогресса (иначе — localStorage). */
+  readonly cloudStorage: boolean;
+}
+
+/** Результат запроса возможности платформы. */
+export type CapabilityResult = 'ok' | 'unsupported' | 'cancelled' | 'failed';
+
+/**
  * Абстракция платформы: веб, Яндекс Игры, VK Mini Apps, Telegram WebApp,
  * OK распознаётся отдельно, но адаптер ещё не подключён. Игровой код общается
  * только с этим интерфейсом; конкретная площадка подключается адаптером.
  */
 export interface PlatformAdapter {
   readonly id: PlatformId;
+  /** Возможности платформы (статический срез, без сетевых вызовов). */
+  readonly capabilities: PlatformCapabilities;
   /** Сообщить платформе, что игра загрузилась (обязательное требование Яндекс Игр). */
   ready(): Promise<void>;
   /** Имя игрока или null (не авторизован / площадка не поддерживает). */

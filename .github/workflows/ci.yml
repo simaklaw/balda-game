@@ -35,6 +35,23 @@ jobs:
       - name: Проверка dist (относительные пути, словарь, бюджеты)
         run: node scripts/check-dist.mjs
 
+  platform-builds:
+    # Одна кодовая база, отдельная сборка на каждую площадку (dist/<цель>).
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [web, yandex, vk, telegram, ok]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run build:${{ matrix.target }}
+      - name: Проверка dist/${{ matrix.target }}
+        run: node scripts/check-dist.mjs client/dist/${{ matrix.target }} ${{ matrix.target }}
+
   audit:
     # Production-зависимости: critical/high блокируют CI. Полный отчёт (с dev) — только информирует.
     runs-on: ubuntu-latest

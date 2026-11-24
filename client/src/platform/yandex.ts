@@ -1,11 +1,4 @@
-import type {
-  LeaderboardRow,
-  PlatformAdapter,
-  PlatformId,
-  PlatformLeaderboards,
-  PlatformProfile,
-  PlatformStorage,
-} from './types';
+import type { LeaderboardRow, PlatformAdapter, PlatformCapabilities, PlatformId, PlatformLeaderboards, PlatformProfile, PlatformStorage } from './types';
 
 // SDK отдаётся с домена самой игры на площадке Яндекса (см. docs.yandex.ru).
 const SDK_URL = '/sdk.js';
@@ -86,6 +79,7 @@ export async function loadYandexSdk(): Promise<YandexSdk | null> {
  */
 export class YandexAdapter implements PlatformAdapter {
   readonly id: PlatformId = 'yandex';
+  readonly capabilities: PlatformCapabilities = { invite: 'none', profile: true, leaderboards: true, ads: true, cloudStorage: true };
   private readonly sdk: YandexSdk;
   private player: YandexPlayer | null = null;
   private playerRequested = false;

@@ -1,5 +1,5 @@
 import { buildInviteLink } from './social';
-import type { PlatformAdapter, PlatformId, PlatformProfile, PlatformSocial, PlatformStorage } from './types';
+import type { PlatformAdapter, PlatformCapabilities, PlatformId, PlatformProfile, PlatformSocial, PlatformStorage } from './types';
 
 /**
  * Минимальный интерфейс vk-bridge, который мы используем.
@@ -23,6 +23,7 @@ export const AD_GUARD_MS = 20000;
  */
 export class VKAdapter implements PlatformAdapter {
   readonly id: PlatformId = 'vk';
+  readonly capabilities: PlatformCapabilities = { invite: 'invite-dialog', profile: true, leaderboards: false, ads: true, cloudStorage: true };
   private readonly bridge: VkBridgeApi;
   private readonly adGuardMs: number;
 

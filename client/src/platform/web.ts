@@ -1,5 +1,5 @@
 import { buildInviteLink } from './social';
-import type { PlatformAdapter, PlatformId, PlatformSocial, PlatformStorage } from './types';
+import type { PlatformAdapter, PlatformCapabilities, PlatformId, PlatformSocial, PlatformStorage } from './types';
 
 function withStorage(action: () => void): void {
   try {
@@ -12,6 +12,14 @@ function withStorage(action: () => void): void {
 /** Платформа «просто браузер»: localStorage, без рекламы и авторизации. */
 export class WebAdapter implements PlatformAdapter {
   readonly id: PlatformId = 'web';
+
+  readonly capabilities: PlatformCapabilities = {
+    invite: typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? 'share-link' : 'none',
+    profile: false,
+    leaderboards: false,
+    ads: false,
+    cloudStorage: false,
+  };
 
   async ready(): Promise<void> {
     /* браузеру сообщать нечего */
