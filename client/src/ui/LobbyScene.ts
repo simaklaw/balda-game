@@ -248,7 +248,7 @@ export class LobbyScene {
   /** Вход перед матчем (сервер требует auth): доказательство площадки, при отказе — гость. */
   private async ensureAuth(net: NetClient): Promise<boolean> {
     this.setStatus('Вход…');
-    let proof: AuthProof | null = null;
+    let proof: AuthProof | null;
     try {
       proof = (await this.getAuthProof?.()) ?? null;
     } catch {
