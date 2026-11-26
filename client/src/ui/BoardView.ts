@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade } from '../theme';
 import { linearGradient } from './gradients';
+import { tileMetrics } from './tileMetrics';
 
 export interface BoardHighlight {
   newCell: CellPos | null;
@@ -88,12 +89,12 @@ export class BoardView extends Container {
     for (const [cx, cy] of [[1.5, 1.5], [total - 1.5, 1.5], [1.5, total - 1.5], [total - 1.5, total - 1.5]] as const) {
       grid.circle(cx, cy, 0.9).fill({ color: P.frameEdge, alpha: 0.8 });
     }
-    const slot = this.cellSize - 6;
+    const { slot, radius: slotRadius } = tileMetrics(this.cellSize);
     for (let row = 0; row < this.boardSize; row++) {
       for (let col = 0; col < this.boardSize; col++) {
         const { x, y } = this.cellOrigin(row, col);
-        grid.roundRect(x, y, slot, slot, 3).fill({ color: shade(P.cellEmpty, -0.35) });
-        grid.roundRect(x + 0.5, y + 0.5, slot - 1, slot - 1, 3).stroke({ width: 1, color: P.frameEdge, alpha: 0.22 });
+        grid.roundRect(x, y, slot, slot, slotRadius).fill({ color: shade(P.cellEmpty, -0.35) });
+        grid.roundRect(x + 0.5, y + 0.5, slot - 1, slot - 1, slotRadius).stroke({ width: 1, color: P.frameEdge, alpha: 0.22 });
         // Утопленное гнездо: тёмная тень сверху и тонкий отблеск снизу.
         grid.rect(x + 2, y + 1, slot - 4, 4).fill({ color: 0x000000, alpha: 0.4 });
         grid.rect(x + 3, y + slot - 2, slot - 6, 1).fill({ color: 0xffffff, alpha: 0.07 });
@@ -120,13 +121,14 @@ export class BoardView extends Container {
           style: {
             fontFamily: LETTER_FONT,
             fontWeight: '700',
-            fontSize: Math.floor(this.cellSize * 0.54),
+            fontSize: tileMetrics(this.cellSize).glyph,
             fill: palette().letterText,
           },
         });
         letterView.anchor.set(0.5);
         const { x, y } = this.cellOrigin(row, col);
-        letterView.position.set(x + (this.cellSize - 6) / 2, y + (this.cellSize - 6) / 2);
+        const m = tileMetrics(this.cellSize);
+        letterView.position.set(x + m.slot / 2, y + m.slot / 2 - m.lip / 2);
         letterView.visible = false;
         this.addChild(letterView);
         rowViews.push(letterView);
@@ -146,7 +148,8 @@ export class BoardView extends Container {
   }
 
   private cellOrigin(row: number, col: number): { x: number; y: number } {
-    return { x: col * this.cellSize + 3, y: row * this.cellSize + 3 };
+    const { gap } = tileMetrics(this.cellSize);
+    return { x: col * this.cellSize + gap, y: row * this.cellSize + gap };
   }
 
   /** Convert local coordinates to cell position (or null if outside). */
@@ -166,7 +169,7 @@ export class BoardView extends Container {
     g.clear();
     if (scale > 1.002) {
       const k = Math.min(1, (scale - 1) / 0.4);
-      const size = this.cellSize - 6;
+      const size = tileMetrics(this.cellSize).slot;
       const grow = (1 - k) * size * 0.35 + 2;
       const { x, y } = this.cellOrigin(row, col);
       g.roundRect(x - grow, y - grow, size + grow * 2, size + grow * 2, 6 + grow).stroke({
@@ -179,9 +182,7 @@ export class BoardView extends Container {
 
   /** Update board: tiles, letters and highlights */
   sync(get: (row: number, col: number) => string, highlight: BoardHighlight = NO_HIGHLIGHT): void {
-    const size = this.cellSize - 6;
-    const radius = 3;
-    const lip = Math.max(4, Math.floor(size * 0.1));
+    const { slot: size, radius, lip } = tileMetrics(this.cellSize);
     const { overlay, tiles } = this;
     overlay.clear();
     tiles.clear();
