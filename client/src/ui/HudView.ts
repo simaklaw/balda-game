@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { UI_FONT, LETTER_FONT, palette } from '../theme';
+import { DISPLAY_FONT, UI_FONT, LETTER_FONT, palette } from '../theme';
 import { TabularNumber } from './TabularNumber';
 
 export interface HudLabels {
@@ -36,6 +36,8 @@ export class HudView extends Container {
   private readonly fullNames: [string, string];
   private readonly avatars: [Sprite | null, Sprite | null] = [null, null];
   private readonly avatarMasks: [Graphics | null, Graphics | null] = [null, null];
+  private readonly badges: [Text, Text];
+  private cardGeom: { left: number; right: number; cardW: number } = { left: 0, right: 0, cardW: 0 };
   private width_ = 0;
   private turn: 'human' | 'opponent' | null = null;
 
@@ -57,7 +59,14 @@ export class HudView extends Container {
       text: '',
       style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
     });
-    this.addChild(this.cards, this.humanInitial, this.opponentInitial, this.humanName, this.humanScore, this.opponentName, this.opponentScore, this.status);
+    const badge = (): Text => {
+      const t = new Text({ text: '', style: { fontFamily: DISPLAY_FONT, fontSize: 15, fontWeight: '700', fontStyle: 'italic', fill: palette().success } });
+      t.anchor.set(1, 0.5);
+      t.visible = false;
+      return t;
+    };
+    this.badges = [badge(), badge()];
+    this.addChild(this.cards, this.humanInitial, this.opponentInitial, this.humanName, this.humanScore, this.opponentName, this.opponentScore, this.status, this.badges[0], this.badges[1]);
     this.layout(width);
   }
 
@@ -138,6 +147,9 @@ export class HudView extends Container {
     this.opponentName.anchor.set(0, 0.5);
     this.opponentName.position.set(right + 36, 2 + CARD_H / 2);
     this.opponentScore.position.set(right + cardW - 12, 2 + CARD_H / 2);
+    this.cardGeom = { left, right, cardW };
+    this.badges[0].position.set(left + cardW - 4, 2 + CARD_H + 2);
+    this.badges[1].position.set(right + cardW - 4, 2 + CARD_H + 2);
     this.status.anchor.set(0.5, 0);
     this.status.position.set(width / 2, CARD_H + 6);
   }
@@ -150,6 +162,19 @@ export class HudView extends Container {
     this.humanScore.setValue(human);
     this.opponentScore.setValue(opponent);
     this.status.text = statusText;
+  }
+
+  /** Центр нижней кромки карточки игрока в координатах HUD (откуда/куда летят заготовки). */
+  cardBottom(side: 0 | 1): { x: number; y: number } {
+    const { left, right, cardW } = this.cardGeom;
+    return { x: (side === 0 ? left : right) + cardW / 2, y: 2 + CARD_H };
+  }
+
+  /** Бейдж «+N» у карточки победителя; 0 — скрыть. */
+  setMargin(side: 0 | 1, n: number): void {
+    const t = this.badges[side];
+    t.text = n > 0 ? '+' + n : '';
+    t.visible = n > 0;
   }
 
   get hudWidth(): number {
