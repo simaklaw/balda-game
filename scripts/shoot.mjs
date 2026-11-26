@@ -5,7 +5,8 @@ import { mkdirSync } from 'node:fs';
 
 const out = process.argv[2] ?? 'shots';
 mkdirSync(out, { recursive: true });
-const variants = ['A', 'B', 'C', 'D', 'E'];
+const quick = process.env.SHOT_QUICK === '1';
+const variants = quick ? ['A'] : ['A', 'B', 'C', 'D', 'E'];
 const scenes = [
   ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],
   ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
@@ -18,10 +19,12 @@ const viewports = {
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 for (const [vp, opts] of Object.entries(viewports)) {
+  if (quick && vp !== '390') continue;
   const ctx = await browser.newContext({ ...opts, reducedMotion: 'reduce' });
   for (const v of variants) {
     for (const [theme, screen, state] of scenes) {
       const page = await ctx.newPage();
+      page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.error('console', m.type(), m.text().slice(0, 300)); });
       page.on('pageerror', (e) => { failed++; console.error('pageerror', v, theme, screen, state, e.message); });
       const url = `http://localhost:8080/?shots=1&variant=${v}&theme=${theme}&screen=${screen}&state=${state}&seed=20260101`;
       await page.goto(url);
@@ -31,7 +34,7 @@ for (const [vp, opts] of Object.entries(viewports)) {
         failed++;
         console.error('не дождались __shotReady', url);
       }
-      await page.screenshot({ path: `${out}/${v}-${theme}-${screen}-${state}-${vp}.png` });
+      await page.screenshot({ timeout: 90000, path: `${out}/${v}-${theme}-${screen}-${state}-${vp}.png` });
       await page.close();
     }
   }

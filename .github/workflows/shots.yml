@@ -18,7 +18,7 @@ jobs:
       - run: |
           (cd client/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
           sleep 2
-          node scripts/shoot.mjs shots
+          SHOT_QUICK=1 node scripts/shoot.mjs shots
           node scripts/contact-sheet.mjs shots
       - if: always()
         run: |
