@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { loadDawg } from './dict/dictionary';
+import { PLAYED_KEY, firstGameSelection, menuNote } from './game/firstRun';
 import { renderStats } from './ui/redrawGate';
 import { createAdapter, fetchProfile, shouldShowInterstitial } from './platform';
 import { parseLaunchRoom } from './platform/social';
@@ -208,6 +209,11 @@ async function bootstrap(): Promise<void> {
   // Локальный рейтинг: результат оффлайн-партии уходит в хранилище платформы
   // (на Яндексе — облачные сейвы игрока), сбой не должен мешать игре.
   const saveResult = (options: GameSceneOptions, score: number): void => {
+    if (firstRun) {
+      firstRun = false;
+      justFinishedFirst = true;
+      void adapter.storage.set(PLAYED_KEY, '1').catch(() => undefined);
+    }
     const entry: LeaderboardEntry = {
       score,
       difficulty: options.difficulty,
@@ -233,6 +239,15 @@ async function bootstrap(): Promise<void> {
       }
     })();
   };
+
+  // Первая партия — 3×3 и лёгкий бот; после неё один раз предлагаем 5×5.
+  let firstRun = true;
+  try {
+    firstRun = (await adapter.storage.get(PLAYED_KEY)) === null;
+  } catch {
+    firstRun = false;
+  }
+  let justFinishedFirst = false;
 
   const startGame = (options: GameSceneOptions): void => {
     setScene(
@@ -311,6 +326,8 @@ async function bootstrap(): Promise<void> {
           nativeTop = [];
         }
       }
+      const note = menuNote(firstRun, justFinishedFirst);
+      justFinishedFirst = false;
       // Видимость состояния словаря в подвале меню.
       const dictInfo =
         loaded.source === 'full'
@@ -320,7 +337,8 @@ async function bootstrap(): Promise<void> {
         new MenuScene(
           app,
           {
-            onStart: (selection) =>
+            onStart: (chosen) => {
+              const selection = firstGameSelection(chosen, firstRun);
               startGame({
                 dawg,
                 difficulty: selection.difficulty,
@@ -328,7 +346,8 @@ async function bootstrap(): Promise<void> {
                 timeControl: selection.timeControl,
                 playerName,
                 playerAvatar,
-              }),
+              });
+            },
             onThemeChange: () => {
               app.renderer.background.color = palette().bg;
               drawBackdrop();
@@ -341,7 +360,7 @@ async function bootstrap(): Promise<void> {
           },
           leaderboard,
           nativeTop,
-          dictInfo,
+          note ?? dictInfo,
         ),
       );
     })();

@@ -544,7 +544,7 @@ export class GameScene {
     } else if (snap.phase === 'choosingLetter') {
       status = 'Выберите букву';
     } else {
-      status = 'Выделите слово и нажмите OK';
+      status = 'Проведите пальцем по буквам слова (OK — отправить)';
     }
     this.hud.update(
       game.players[0]!.score,
