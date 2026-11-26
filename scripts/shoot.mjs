@@ -15,8 +15,8 @@ const scenes = [
 const only = process.env.SHOT_ONLY;
 const chosen = only ? scenes.filter((x) => x.join('-') === only) : scenes;
 const viewports = {
-  '390': { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  '1280': { width: 1280, height: 800, deviceScaleFactor: 1 },
+  '390': { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  '1280': { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
 };
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
