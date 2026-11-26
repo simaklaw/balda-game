@@ -1,0 +1,41 @@
+// Сравнимая съёмка вариантов акцента: 5 вариантов × ночь/день × меню/партия × 2 вьюпорта.
+// Запуск: сервер на :8080 отдаёт client/dist; node scripts/shoot.mjs [outDir]
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+
+const out = process.argv[2] ?? 'shots';
+mkdirSync(out, { recursive: true });
+const variants = ['A', 'B', 'C', 'D', 'E'];
+const scenes = [
+  ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],
+  ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
+  ['day', 'game', 'idle'], ['day', 'game', 'cell'], ['day', 'game', 'word'],
+];
+const viewports = {
+  '390': { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+  '1280': { width: 1280, height: 800, deviceScaleFactor: 1 },
+};
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+let failed = 0;
+for (const [vp, opts] of Object.entries(viewports)) {
+  const ctx = await browser.newContext({ ...opts, reducedMotion: 'reduce' });
+  for (const v of variants) {
+    for (const [theme, screen, state] of scenes) {
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => { failed++; console.error('pageerror', v, theme, screen, state, e.message); });
+      const url = `http://localhost:8080/?shots=1&variant=${v}&theme=${theme}&screen=${screen}&state=${state}&seed=20260101`;
+      await page.goto(url);
+      try {
+        await page.waitForFunction(() => window.__shotReady === true, null, { timeout: 20000 });
+      } catch {
+        failed++;
+        console.error('не дождались __shotReady', url);
+      }
+      await page.screenshot({ path: `${out}/${v}-${theme}-${screen}-${state}-${vp}.png` });
+      await page.close();
+    }
+  }
+  await ctx.close();
+}
+await browser.close();
+if (failed > 0) process.exit(1);
