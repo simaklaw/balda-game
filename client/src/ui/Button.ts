@@ -1,5 +1,5 @@
 import { Container, Graphics, Text, Ticker } from 'pixi.js';
-import { linearGradient } from './gradients';
+import { drawSlab } from './Slab';
 import { FONT_FAMILY, luminance, palette, shade, textColorOn } from '../theme';
 import { sound } from '../audio/Sound';
 import type { SoundName } from '../audio/Sound';
@@ -197,9 +197,8 @@ export class Button extends Container {
     const accentLike = this.enabled && luminance(base) < 0.2 && (base === p.accent || base === p.accentDark || this.options.color === p.accent);
     const faceH = height - LIP;
     this.bg.clear();
-    // Нижняя грань: тёмная кромка цвета кнопки + мягкая тень под ней.
-    this.bg.roundRect(-1, LIP + 2, width + 2, faceH, RADIUS + 1).fill({ color: 0x000000, alpha: 0.28 });
-    this.bg.roundRect(0, LIP, width, faceH, RADIUS).fill({ color: shade(base, -0.62), alpha: 1 });
+    // Основание плиты: тень и нижняя грань цвета кнопки.
+    drawSlab(this.bg, { x: 0, y: 0, w: width, h: height, lip: LIP, radius: RADIUS, face: base, edge: shade(base, -0.62), layer: 'base' });
     const g = this.face;
     g.removeChildren();
     this.sheenGfx = null;
@@ -208,10 +207,11 @@ export class Button extends Container {
     const top = shade(base, this.pressed ? -0.03 : (bright ? 0.12 : 0.17) + lift);
     const bottom = shade(base, this.pressed ? (bright ? -0.2 : -0.34) : bright ? -0.09 : -0.24);
     const face = new Graphics();
-    face
-      .roundRect(0, 0, width, faceH, RADIUS)
-      .fill(linearGradient(true, [[0, top], [1, bottom]]));
-    // Верхний блик: тонкая светлая линия по верхней кромке.
+    // Лицо плиты и верхний блик (светлее на светлых кнопках).
+    drawSlab(face, {
+      x: 0, y: 0, w: width, h: height, lip: LIP, radius: RADIUS,
+      face: base, edge: base, faceGradient: [top, bottom], highlight: false, layer: 'face',
+    });
     face
       .moveTo(RADIUS, 1.5)
       .lineTo(width - RADIUS, 1.5)
