@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
-import { LETTER_FONT, palette, shade } from '../theme';
+import { LETTER_FONT, palette, shade, themeKind } from '../theme';
+import { RedrawGate, boardSignature, renderStats } from './redrawGate';
 import { drawSlab } from './Slab';
 import { tileMetrics } from './tileMetrics';
 
@@ -41,6 +42,10 @@ export class BoardView extends Container {
   private cellSize: number;
   private overlay: Graphics;
   private tiles: Graphics;
+  private hints: Graphics = new Graphics();
+  private readonly lastFill = new WeakMap<Text, number>();
+  private readonly tilesGate = new RedrawGate();
+  private readonly hintsGate = new RedrawGate();
   private impact: Graphics = new Graphics();
   private letterViews: Text[][] = [];
   private cellGraphics: Graphics[][] = [];
@@ -104,8 +109,12 @@ export class BoardView extends Container {
     }
     this.overlay = new Graphics();
     this.tiles = new Graphics();
+    this.hints = new Graphics();
     this.impact = new Graphics();
-    this.addChild(grid, this.tiles, this.overlay, this.impact);
+    // Размер/тема изменились — фишки и подсказки перерисуются при ближайшем sync().
+    this.tilesGate.reset();
+    this.hintsGate.reset();
+    this.addChild(grid, this.tiles, this.hints, this.overlay, this.impact);
 
     this.letterViews = [];
     this.cellGraphics = [];
@@ -177,72 +186,126 @@ export class BoardView extends Container {
     }
   }
 
-  /** Update board: tiles, letters and highlights */
+  /**
+   * Обновить поле. Три независимых слоя: фишки и подсказки перерисовываются только
+   * при изменении доски (ход, старт, размер, тема), путь и метки — при каждом
+   * изменении выделения. Тексты букв обновляются «по месту».
+   */
   sync(get: (row: number, col: number) => string, highlight: BoardHighlight = NO_HIGHLIGHT): void {
+    const key = boardSignature(this.boardSize, get, highlight.newCell) + '|' + themeKind();
+    if (this.tilesGate.changed(key)) {
+      this.redrawTiles(get, highlight.newCell);
+      renderStats.tileRedraws++;
+    }
+    if (this.hintsGate.changed(key + '|' + (highlight.showPlaceable ? 1 : 0))) {
+      this.redrawHints(get, highlight);
+    }
+    this.redrawPath(highlight);
+    renderStats.pathRedraws++;
+    this.syncLetters(get, highlight);
+  }
+
+  private isNewCell(h: BoardHighlight, row: number, col: number): boolean {
+    return h.newCell !== null && h.newCell.row === row && h.newCell.col === col;
+  }
+
+  /** Фишки: только бумажные плиты уже стоящих букв (новая литера рисуется слоем пути). */
+  private redrawTiles(get: (row: number, col: number) => string, newCell: CellPos | null): void {
     const { slot: size, radius, lip } = tileMetrics(this.cellSize);
-    const { overlay, tiles } = this;
-    overlay.clear();
+    const { tiles } = this;
     tiles.clear();
+    const P = palette();
+    for (let row = 0; row < this.boardSize; row++) {
+      for (let col = 0; col < this.boardSize; col++) {
+        if (get(row, col) === '' || (newCell !== null && newCell.row === row && newCell.col === col)) continue;
+        const { x, y } = this.cellOrigin(row, col);
+        // Литера: плита (тень, боковая грань, бумажное лицо, блик) + печатная рамка на крупных.
+        tiles.roundRect(x, y + lip + 1, size, size - lip, radius).fill({ color: 0x000000, alpha: 0.4 });
+        drawSlab(tiles, { x, y, w: size, h: size, lip, radius, face: P.cell, edge: P.tileEdge });
+        // Печатная рамка — только на крупных фишках; на мелких она даёт шум.
+        if (size >= 52) {
+          tiles
+            .roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5)
+            .stroke({ width: 1, color: P.tileEdge, alpha: 0.55 });
+        }
+      }
+    }
+  }
 
-    const inPath = (row: number, col: number): boolean =>
-      highlight.path.some((c) => c.row === row && c.col === col);
-    const inAiPath = (row: number, col: number): boolean =>
-      highlight.aiPath.some((c) => c.row === row && c.col === col);
+  /** Подсказки «сюда можно поставить букву». */
+  private redrawHints(get: (row: number, col: number) => string, highlight: BoardHighlight): void {
+    const { slot: size, radius } = tileMetrics(this.cellSize);
+    const g = this.hints;
+    g.clear();
+    if (!highlight.showPlaceable) return;
     const gold = palette().gold;
+    for (let row = 0; row < this.boardSize; row++) {
+      for (let col = 0; col < this.boardSize; col++) {
+        if (get(row, col) !== '' || this.isNewCell(highlight, row, col) || !this.hasLetteredNeighbor(get, row, col)) continue;
+        const { x, y } = this.cellOrigin(row, col);
+        const cx = x + size / 2;
+        const cy = y + size / 2;
+        const arm = Math.max(7, Math.floor(size * 0.15));
+        g.roundRect(x, y, size, size, radius).fill({ color: gold, alpha: 0.07 });
+        g.roundRect(x + 2, y + 2, size - 4, size - 4, Math.max(4, radius - 2)).stroke({ width: 1.5, color: gold, alpha: 0.35 });
+        g.rect(cx - arm, cy - 1.5, arm * 2, 3).fill({ color: gold, alpha: 0.75 });
+        g.rect(cx - 1.5, cy - arm, 3, arm * 2).fill({ color: gold, alpha: 0.75 });
+      }
+    }
+  }
 
+  /** Выделение: новая литера, путь игрока и ход бота — обход только по самим клеткам пути. */
+  private redrawPath(highlight: BoardHighlight): void {
+    const { slot: size, radius, lip } = tileMetrics(this.cellSize);
+    const o = this.overlay;
+    o.clear();
+    const P = palette();
+    const newCell = highlight.newCell;
+    if (newCell !== null) {
+      const { x, y } = this.cellOrigin(newCell.row, newCell.col);
+      o.roundRect(x - 2, y - 2, size + 4, size + 4, radius + 2).stroke({ width: 6, color: P.cellNew, alpha: 0.22 });
+      o.roundRect(x, y, size, size - lip, radius).fill({ color: P.cell });
+      o.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: P.cellNew });
+    }
+    for (const c of highlight.path) {
+      if (this.isNewCell(highlight, c.row, c.col)) continue;
+      const { x, y } = this.cellOrigin(c.row, c.col);
+      o.roundRect(x, y, size, size - lip, radius).fill({ color: shade(P.gold, -0.12) });
+      o.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: P.cell, alpha: 0.5 });
+    }
+    const ai = highlight.aiCell;
+    for (const c of highlight.aiPath) {
+      if (this.isNewCell(highlight, c.row, c.col) || (ai !== null && ai.row === c.row && ai.col === c.col)) continue;
+      const { x, y } = this.cellOrigin(c.row, c.col);
+      o.roundRect(x, y, size, size - lip, radius).fill({ color: P.ai, alpha: 0.2 });
+      o.roundRect(x, y, size, size - lip, radius).stroke({ width: 2, color: P.ai, alpha: 0.75 });
+    }
+    if (ai !== null && !this.isNewCell(highlight, ai.row, ai.col)) {
+      const { x, y } = this.cellOrigin(ai.row, ai.col);
+      o.roundRect(x - 1, y - 1, size + 2, size - lip + 2, radius).stroke({ width: 3.5, color: P.ai });
+    }
+  }
+
+  /** Тексты букв: меняем только то, что действительно изменилось. */
+  private syncLetters(get: (row: number, col: number) => string, highlight: BoardHighlight): void {
+    const { slot: size, lip } = tileMetrics(this.cellSize);
+    const P = palette();
+    const inPath = new Set(highlight.path.map((c) => c.row * this.boardSize + c.col));
     for (let row = 0; row < this.boardSize; row++) {
       for (let col = 0; col < this.boardSize; col++) {
         const view = this.letterViews[row]![col]!;
-        const isNew =
-          highlight.newCell !== null && highlight.newCell.row === row && highlight.newCell.col === col;
-        const letter = isNew ? (highlight.previewLetter ?? '') : get(row, col);
-        view.text = letter.toUpperCase();
-        view.visible = letter !== '';
-        view.style.fill = isNew
-          ? shade(palette().cellNew, -0.35)
-          : inPath(row, col)
-            ? palette().cell
-            : palette().letterText;
+        const isNew = this.isNewCell(highlight, row, col);
+        const letter = (isNew ? (highlight.previewLetter ?? '') : get(row, col)).toUpperCase();
+        if (view.text !== letter) view.text = letter;
+        const visible = letter !== '';
+        if (view.visible !== visible) view.visible = visible;
+        const fill = isNew ? shade(P.cellNew, -0.35) : inPath.has(row * this.boardSize + col) ? P.cell : P.letterText;
+        if (this.lastFill.get(view) !== fill) {
+          view.style.fill = fill;
+          this.lastFill.set(view, fill);
+        }
         const { x, y } = this.cellOrigin(row, col);
         view.position.set(x + size / 2, y + size / 2 - lip / 2);
-
-        if (letter !== '' && !isNew) {
-          // Литера: плита (тень, боковая грань, бумажное лицо, блик) + печатная рамка на крупных.
-          tiles.roundRect(x, y + lip + 1, size, size - lip, radius).fill({ color: 0x000000, alpha: 0.4 });
-          drawSlab(tiles, {
-            x, y, w: size, h: size, lip, radius,
-            face: palette().cell, edge: palette().tileEdge,
-          });
-          // Печатная рамка — только на крупных фишках; на мелких она даёт шум.
-          if (size >= 52) {
-            tiles
-              .roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5)
-              .stroke({ width: 1, color: palette().tileEdge, alpha: 0.55 });
-          }
-        }
-        if (isNew) {
-          overlay.roundRect(x - 2, y - 2, size + 4, size + 4, radius + 2).stroke({ width: 6, color: palette().cellNew, alpha: 0.22 });
-          overlay.roundRect(x, y, size, size - lip, radius).fill({ color: palette().cell });
-          overlay.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: palette().cellNew });
-        } else if (inPath(row, col)) {
-          overlay.roundRect(x, y, size, size - lip, radius).fill({ color: shade(gold, -0.12) });
-          overlay.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: palette().cell, alpha: 0.5 });
-        }
-        if (highlight.aiCell !== null && highlight.aiCell.row === row && highlight.aiCell.col === col && !isNew) {
-          overlay.roundRect(x - 1, y - 1, size + 2, size - lip + 2, radius).stroke({ width: 3.5, color: palette().ai });
-        } else if (inAiPath(row, col) && !isNew) {
-          overlay.roundRect(x, y, size, size - lip, radius).fill({ color: palette().ai, alpha: 0.2 });
-          overlay.roundRect(x, y, size, size - lip, radius).stroke({ width: 2, color: palette().ai, alpha: 0.75 });
-        }
-        if (highlight.showPlaceable && letter === '' && !isNew && this.hasLetteredNeighbor(get, row, col)) {
-          const cx = x + size / 2;
-          const cy = y + size / 2;
-          const arm = Math.max(7, Math.floor(size * 0.15));
-          overlay.roundRect(x, y, size, size, radius).fill({ color: gold, alpha: 0.07 });
-          overlay.roundRect(x + 2, y + 2, size - 4, size - 4, Math.max(4, radius - 2)).stroke({ width: 1.5, color: gold, alpha: 0.35 });
-          overlay.rect(cx - arm, cy - 1.5, arm * 2, 3).fill({ color: gold, alpha: 0.75 });
-          overlay.rect(cx - 1.5, cy - arm, 3, arm * 2).fill({ color: gold, alpha: 0.75 });
-        }
       }
     }
   }

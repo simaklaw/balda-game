@@ -1,5 +1,6 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { loadDawg } from './dict/dictionary';
+import { renderStats } from './ui/redrawGate';
 import { createAdapter, fetchProfile, shouldShowInterstitial } from './platform';
 import { parseLaunchRoom } from './platform/social';
 import { loadAvatar } from './ui/avatar';
@@ -49,6 +50,14 @@ async function loadFonts(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  if (new URLSearchParams(window.location.search).get('perf') === '1') {
+    // Замер: сколько раз за секунду перерисовывались фишки и путь.
+    let last = { tileRedraws: 0, pathRedraws: 0 };
+    setInterval(() => {
+      console.info('[perf] фишки/с', renderStats.tileRedraws - last.tileRedraws, 'путь/с', renderStats.pathRedraws - last.pathRedraws);
+      last = { ...renderStats };
+    }, 1000);
+  }
   // Шрифты грузятся параллельно с инициализацией платформы.
   const fontsReady = loadFonts();
   const adapter = await createAdapter();
