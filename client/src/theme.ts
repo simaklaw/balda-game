@@ -103,8 +103,15 @@ export function setTheme(kind: ThemeKind): void {
   current = kind === 'dark' ? DARK : LIGHT;
 }
 
-/** Интерфейс: системный шрифт без загрузки файлов. */
-export const FONT_FAMILY = '"Lora", Georgia, "Times New Roman", serif';
+/**
+ * UI: кнопки, подписи, статусы, история — гротеск, читается на 12–14 px.
+ * Системный стек (Roboto/SF/Segoe со всей кириллицей) без загрузки файлов;
+ * "Golos Text" подхватится первым, если его файл будет добавлен в public/fonts.
+ */
+export const UI_FONT =
+  '"Golos Text", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+/** Алиас UI_FONT для обратной совместимости. */
+export const FONT_FAMILY = UI_FONT;
 /** Буквы фишек и заголовок: «книжная» гарнитура, есть на всех платформах. */
 export const LETTER_FONT = '"Plex Serif", Georgia, "Times New Roman", serif';
 /** Заголовки и счёт: наклонный жирный Lora. */

@@ -1,6 +1,6 @@
 import { Container, Graphics, Text, Ticker } from 'pixi.js';
 import { drawSlab } from './Slab';
-import { FONT_FAMILY, luminance, palette, shade, textColorOn } from '../theme';
+import { UI_FONT, luminance, palette, shade, textColorOn } from '../theme';
 import { sound } from '../audio/Sound';
 import type { SoundName } from '../audio/Sound';
 import { prefersReducedMotion } from './spring';
@@ -82,7 +82,7 @@ export class Button extends Container {
     this.caption = new Text({
       text: options.caption,
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: options.fontSize ?? Math.max(14, Math.floor(options.height * 0.42)),
         fontWeight: '600',
         fill: options.textColor ?? Button.textOn(options.color ?? palette().accent),

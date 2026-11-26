@@ -8,7 +8,7 @@ import type { AuthProof, PlatformId, PlatformSocial } from '../platform/types';
 import { Button } from './Button';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
-import { FONT_FAMILY, palette } from '../theme';
+import { UI_FONT, palette } from '../theme';
 
 export interface LobbySceneCallbacks {
   onBack: () => void;
@@ -74,14 +74,14 @@ export class LobbyScene {
 
     this.title = new Text({
       text: 'ОНЛАЙН',
-      style: { fontFamily: FONT_FAMILY, fontSize: 44, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 44, fill: palette().text },
     });
     this.title.anchor.set(0.5);
 
     this.statusText = new Text({
       text: '',
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 15,
         fill: palette().textDim,
         wordWrap: true,
@@ -393,7 +393,7 @@ export class LobbyScene {
     const panelWidth = Math.min(320, width - 40);
     const title = new Text({
       text: 'ПРОФИЛЬ',
-      style: { fontFamily: FONT_FAMILY, fontSize: 26, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 26, fill: palette().text },
     });
     title.anchor.set(0.5, 0);
 
@@ -413,7 +413,7 @@ export class LobbyScene {
     const bodyText = new Text({
       text: body,
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 19,
         fill: palette().text,
         lineHeight: 30,
@@ -464,7 +464,7 @@ export class LobbyScene {
     overlay.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.75 }));
     const codeText = new Text({
       text: '—',
-      style: { fontFamily: FONT_FAMILY, fontSize: 40, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 40, fill: palette().text },
     });
     codeText.anchor.set(0.5);
     codeText.position.set(width / 2, height * 0.22);

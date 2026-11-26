@@ -18,7 +18,7 @@ import { shouldReduceMotion } from '../perf';
 import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
 import { letterSalute } from './salute';
-import { DISPLAY_FONT, FONT_FAMILY, palette } from '../theme';
+import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
 
 export interface OnlineGameSceneCallbacks {
   onMenu: () => void;
@@ -154,14 +154,14 @@ export class OnlineGameScene {
 
     this.timerText = new Text({
       text: '',
-      style: { fontFamily: FONT_FAMILY, fontSize: 15, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
     });
     this.timerText.anchor.set(0.5, 0);
     this.view.addChild(this.timerText);
 
     this.wordPreview = new Text({
       text: '',
-      style: { fontFamily: FONT_FAMILY, fontSize: 20, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 20, fill: palette().text },
     });
     this.wordPreview.anchor.set(0.5, 0);
     this.view.addChild(this.wordPreview);
@@ -578,7 +578,7 @@ export class OnlineGameScene {
         score + ' : ' + opponentScore +
         '\nРейтинг: ' + (rating >= 0 ? '+' : '') + rating +
         (chips > 0 ? '  ·  +' + chips + ' фишек' : ''),
-      style: { fontFamily: FONT_FAMILY, fontSize: 18, fill: palette().textDim, align: 'center', lineHeight: 26 },
+      style: { fontFamily: UI_FONT, fontSize: 18, fill: palette().textDim, align: 'center', lineHeight: 26 },
     });
     details.anchor.set(0.5, 0);
     details.position.set(width / 2, panelY + 84);
@@ -586,7 +586,7 @@ export class OnlineGameScene {
     if (over.reason !== '') {
       const reason = new Text({
         text: over.reason,
-        style: { fontFamily: FONT_FAMILY, fontSize: 14, fill: palette().textDim },
+        style: { fontFamily: UI_FONT, fontSize: 14, fill: palette().textDim },
       });
       reason.anchor.set(0.5);
       reason.position.set(width / 2, panelY + 140);
