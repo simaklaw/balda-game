@@ -286,11 +286,15 @@ export class GameScene {
 
   /** Детерминированная подготовка кадра: четыре полухода по сценарию, затем нужное состояние. */
   private applyShotState(state: ShotSpec['state']): void {
+    const t0 = performance.now();
+    console.warn('shot: start');
     const g = this.controller.game;
     const move = (player: 0 | 1, difficulty: Difficulty): boolean => {
       const c = findAiMove(g.board, g.dawg, g.config, g.usedWords, difficulty, Math.random);
       if (c === null) return g.pass(player).ok;
-      return g.submitMove({ letter: c.letter, cell: c.cell, path: c.path, player }).ok;
+      const r = g.submitMove({ letter: c.letter, cell: c.cell, path: c.path, player });
+      console.warn('shot: move', player, r.ok, Math.round(performance.now() - t0));
+      return r.ok;
     };
     if (state === 'over') {
       for (let i = 0; i < 80 && g.status === 'playing'; i++) move(g.currentPlayer === 1 ? 1 : 0, 'easy');
@@ -317,6 +321,7 @@ export class GameScene {
     }
     this.refresh();
     if (state === 'over') this.showGameOver();
+    console.warn('shot: ready', Math.round(performance.now() - t0));
     markShotReady();
   }
 
