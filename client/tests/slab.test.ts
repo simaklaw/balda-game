@@ -1,33 +1,53 @@
-import { Graphics } from 'pixi.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// pixi.js не импортируется в node-окружении; градиент подменяем простой записью.
+vi.mock('../src/ui/gradients', () => ({
+  linearGradient: (vertical: boolean, stops: unknown) => ({ gradient: { vertical, stops } }),
+}));
+
 import { drawSlab } from '../src/ui/Slab';
-import type { SlabSpec } from '../src/ui/Slab';
+import type { SlabCanvas, SlabSpec } from '../src/ui/Slab';
 
 const spec: SlabSpec = { x: 2, y: 3, w: 60, h: 60, lip: 6, radius: 4, face: 0xf2efe8, edge: 0x7a7f84 };
 
-function kinds(s: SlabSpec): string[] {
-  const g = new Graphics();
-  drawSlab(g, s);
-  return g.context.instructions.map((i) => i.action);
+/** Записывающий холст: список вызовов с аргументами. */
+function record(s: SlabSpec): string[] {
+  const log: string[] = [];
+  const canvas: SlabCanvas = {
+    roundRect: (...a) => (log.push('roundRect ' + a.join(',')), canvas),
+    rect: (...a) => (log.push('rect ' + a.join(',')), canvas),
+    moveTo: (...a) => (log.push('moveTo ' + a.join(',')), canvas),
+    lineTo: (...a) => (log.push('lineTo ' + a.join(',')), canvas),
+    fill: (st) => (log.push('fill ' + JSON.stringify(st)), canvas),
+    stroke: (st) => (log.push('stroke ' + JSON.stringify(st)), canvas),
+  };
+  drawSlab(canvas, s);
+  return log;
 }
 
 describe('drawSlab', () => {
-  it('детерминирован: одинаковая спецификация — одинаковые команды', () => {
-    expect(kinds(spec)).toEqual(kinds({ ...spec }));
+  it('детерминирован: одинаковая спецификация — идентичный список команд', () => {
+    expect(record(spec)).toEqual(record({ ...spec }));
   });
 
-  it('плита = тень + грань + лицо (+ блик-линия); гнездо — свой набор', () => {
-    expect(kinds(spec).length).toBeGreaterThanOrEqual(4);
-    expect(kinds({ ...spec, recessed: true })).not.toEqual(kinds(spec));
+  it('плита: тень, грань и лицо — грань смещена вниз на lip, лицо выше', () => {
+    const log = record(spec);
+    expect(log).toContain('roundRect 2,9,60,54,4'); // грань: y + lip, высота h − lip
+    expect(log).toContain('roundRect 2,3,60,54,4'); // лицо
+    expect(log.some((l) => l.startsWith('stroke'))).toBe(true); // блик
   });
 
-  it('слои base и face вместе дают то же число команд, что all (без блика-дубля)', () => {
-    const all = kinds(spec).length;
-    const parts = kinds({ ...spec, layer: 'base' }).length + kinds({ ...spec, layer: 'face' }).length;
-    expect(parts).toBe(all);
+  it('гнездо рисуется иначе, чем плита', () => {
+    expect(record({ ...spec, recessed: true })).not.toEqual(record(spec));
+  });
+
+  it('слои base + face вместе дают те же команды, что all', () => {
+    const all = record(spec);
+    const parts = [...record({ ...spec, layer: 'base' }), ...record({ ...spec, layer: 'face' })];
+    expect(parts).toEqual(all);
   });
 
   it('highlight:false убирает блик', () => {
-    expect(kinds({ ...spec, highlight: false }).length).toBeLessThan(kinds(spec).length);
+    expect(record({ ...spec, highlight: false }).some((l) => l.startsWith('stroke'))).toBe(false);
   });
 });

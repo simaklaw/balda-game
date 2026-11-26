@@ -1,6 +1,15 @@
-import type { Graphics } from 'pixi.js';
 import { shade } from '../theme';
 import { linearGradient } from './gradients';
+
+/** Минимум Graphics, который нужен плите (Graphics ему удовлетворяет; тесту хватает записи вызовов). */
+export interface SlabCanvas {
+  roundRect(x: number, y: number, w: number, h: number, r: number): SlabCanvas;
+  rect(x: number, y: number, w: number, h: number): SlabCanvas;
+  moveTo(x: number, y: number): SlabCanvas;
+  lineTo(x: number, y: number): SlabCanvas;
+  fill(style: unknown): SlabCanvas;
+  stroke(style: unknown): SlabCanvas;
+}
 
 export interface SlabSpec {
   x: number;
@@ -28,7 +37,7 @@ export interface SlabSpec {
  * Единый материальный элемент: фишка, гнездо, плита кнопки. Радиусы, грань и
  * блик согласованы, потому что считаются в одном месте.
  */
-export function drawSlab(g: Graphics, s: SlabSpec): void {
+export function drawSlab(g: SlabCanvas, s: SlabSpec): void {
   if (s.recessed === true) {
     g.roundRect(s.x, s.y, s.w, s.h, s.radius).fill({ color: shade(s.face, -0.35) });
     g.rect(s.x + 2, s.y + 1, s.w - 4, Math.max(2, Math.round(s.h * 0.06))).fill({ color: 0x000000, alpha: 0.4 });
