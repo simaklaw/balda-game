@@ -1,8 +1,10 @@
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
-import { defaultConfigFor, pickStartWord } from '@balda/shared';
+import { defaultConfigFor, findAiMove, pickStartWord } from '@balda/shared';
 import { LocalGameController } from '../game/LocalGameController';
+import { markShotReady } from '../shots';
+import type { ShotSpec } from '../shots';
 import { CommitWindow } from '../game/CommitWindow';
 import { SelectionModel } from '../game/SelectionModel';
 import { TIME_PRESETS, TimerModel } from '../game/TimerModel';
@@ -32,6 +34,8 @@ export interface GameSceneOptions {
   /** Имя и аватар игрока из профиля площадки (необязательно). */
   playerName?: string;
   playerAvatar?: Texture | null;
+  /** Режим съёмки скриншотов (?shots=1): сразу привести партию в заданное состояние. */
+  shot?: ShotSpec;
 }
 
 export interface GameSceneCallbacks {
@@ -225,6 +229,10 @@ export class GameScene {
     this.timer.startTurn(0, performance.now());
     app.ticker.add(this.onTicker);
     this.refresh();
+    if (options.shot !== undefined) {
+      const shotState = options.shot.state;
+      queueMicrotask(() => this.applyShotState(shotState));
+    }
   }
 
   private layout(): void {
@@ -274,6 +282,42 @@ export class GameScene {
       this.gameOverOverlay = null;
       this.buildGameOverOverlay();
     }
+  }
+
+  /** Детерминированная подготовка кадра: четыре полухода по сценарию, затем нужное состояние. */
+  private applyShotState(state: ShotSpec['state']): void {
+    const g = this.controller.game;
+    const move = (player: 0 | 1, difficulty: Difficulty): boolean => {
+      const c = findAiMove(g.board, g.dawg, g.config, g.usedWords, difficulty, Math.random);
+      if (c === null) return g.pass(player).ok;
+      return g.submitMove({ letter: c.letter, cell: c.cell, path: c.path, player }).ok;
+    };
+    if (state === 'over') {
+      for (let i = 0; i < 80 && g.status === 'playing'; i++) move(g.currentPlayer === 1 ? 1 : 0, 'easy');
+    } else {
+      for (let i = 0; i < 4; i++) move(i % 2 === 0 ? 0 : 1, 'easy');
+    }
+    this.timer.freeze(83_000, 107_000);
+    this.selection.reset();
+    if (state === 'cell') {
+      for (let r = 0; r < this.options.boardSize && this.selection.snapshot.phase === 'idle'; r++) {
+        for (let c = 0; c < this.options.boardSize && this.selection.snapshot.phase === 'idle'; c++) this.selection.tapCell(r, c);
+      }
+      this.keyboard.visible = true;
+    } else if (state === 'word') {
+      const c = findAiMove(g.board, g.dawg, g.config, g.usedWords, 'hard', Math.random);
+      if (c !== null) {
+        this.selection.tapCell(c.cell.row, c.cell.col);
+        this.selection.chooseLetter(c.letter);
+        for (const p of c.path) this.selection.extendPath(p.row, p.col);
+      }
+      this.keyboard.visible = false;
+    } else {
+      this.keyboard.visible = false;
+    }
+    this.refresh();
+    if (state === 'over') this.showGameOver();
+    markShotReady();
   }
 
   /** Откат обведённого слова (тап в окне отмены, «Отмена», пас, конец времени). */
@@ -817,7 +861,6 @@ export class GameScene {
     const btnAgain = new Button({
       caption: 'Ещё раз',
       sfx: 'play',
-      shimmer: true,
       width: buttonWidth,
       height: 48,
       fontSize: 20,

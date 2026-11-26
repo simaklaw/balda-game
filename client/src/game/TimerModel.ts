@@ -50,6 +50,12 @@ export class TimerModel {
     this.lastTickMs = nowMs;
   }
 
+  /** Заморозить часы на заданных значениях (съёмка скриншотов). */
+  freeze(player0Ms: number, player1Ms: number): void {
+    this.remainingMs = [player0Ms, player1Ms];
+    this.activePlayer = -1;
+  }
+
   /** Остановить часы (партия окончена). */
   stop(): void {
     this.activePlayer = -1;

@@ -21,8 +21,6 @@ export interface ButtonOptions {
   sfx?: SoundName | 'none';
   /** Параметр звука (например, высота ноты у выбора варианта). */
   sfxArg?: number;
-  /** Перламутровый блик, периодически пробегающий по главной кнопке. */
-  shimmer?: boolean;
   onTap: () => void;
 }
 
@@ -67,34 +65,6 @@ export class Button extends Container {
   private magX = 0;
   private magY = 0;
   private magS = 1;
-  private sheenGfx: Graphics | null = null;
-  private sheenClock = 0;
-  /** Блик пробегает один раз: при появлении кнопки и при наведении. */
-  private readonly onSheenTick = (ticker: Ticker): void => {
-    const g = this.sheenGfx;
-    if (g === null || !this.enabled) {
-      Ticker.shared.remove(this.onSheenTick);
-      return;
-    }
-    this.sheenClock += ticker.deltaMS / 1000;
-    const t = this.sheenClock / 0.9;
-    if (t >= 1) {
-      g.visible = false;
-      Ticker.shared.remove(this.onSheenTick);
-      return;
-    }
-    g.visible = true;
-    const e = t * t * (3 - 2 * t);
-    g.x = -this.options.width * 0.35 + e * this.options.width * 1.7;
-  };
-
-  private replayShimmer(): void {
-    if (this.options.shimmer !== true || prefersReducedMotion() || this.sheenGfx === null) return;
-    this.sheenClock = 0;
-    Ticker.shared.remove(this.onSheenTick);
-    Ticker.shared.add(this.onSheenTick);
-  }
-
   constructor(options: ButtonOptions) {
     super();
     this.options = options;
@@ -114,7 +84,6 @@ export class Button extends Container {
     this.face.addChild(this.caption);
     this.layoutCaption();
     this.draw();
-    if (options.shimmer === true) setTimeout(() => this.replayShimmer(), 500);
     this.eventMode = 'static';
     this.cursor = 'pointer';
     this.on('pointerdown', () => this.setPressed(true));
@@ -123,7 +92,6 @@ export class Button extends Container {
     this.on('pointerover', () => {
       if (!this.enabled) return;
       this.setHovered(true);
-      this.replayShimmer();
     });
     this.on('pointerout', () => {
       this.setHovered(false);
@@ -214,14 +182,13 @@ export class Button extends Container {
     const p = palette();
     const base = this.enabled ? (this.options.color ?? p.accent) : p.panel;
     const bright = luminance(base) > 0.28;
-    const accentLike = this.enabled && luminance(base) < 0.2 && (base === p.accent || base === p.accentDark || this.options.color === p.accent);
+    const accentLike = this.enabled && (base === p.accent || base === p.accentDark || this.options.color === p.accent);
     const faceH = height - LIP;
     this.bg.clear();
     // Основание плиты: тень и нижняя грань цвета кнопки.
     drawSlab(this.bg, { x: 0, y: 0, w: width, h: height, lip: LIP, radius: RADIUS, face: base, edge: shade(base, -0.62), layer: 'base' });
     const g = this.face;
     g.removeChildren();
-    this.sheenGfx = null;
     // Светлые кнопки (дневная тема) — мягкий перепад, чтобы низ не серел.
     const lift = this.enabled && !this.pressed ? 0.04 * this.hoverT : 0;
     const top = shade(base, this.pressed ? -0.03 : (bright ? 0.12 : 0.17) + lift);
@@ -241,27 +208,13 @@ export class Button extends Container {
       .roundRect(0.5, 0.5, width - 1, faceH - 1, RADIUS)
       .stroke({
         width: 1,
-        color: accentLike ? p.sheen[0] : p.frameEdge,
+        color: accentLike ? shade(base, 0.28) : p.frameEdge,
         alpha: this.enabled ? (accentLike ? 0.7 : 0.5) + (0.9 - (accentLike ? 0.7 : 0.5)) * this.hoverT : 0.2,
       });
     this.caption.style.fill = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
     const ink = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
     if (this.iconGfx !== null) this.iconGfx.tint = ink;
     g.addChild(face);
-    if (this.options.shimmer === true && this.enabled) {
-      const mask = new Graphics().roundRect(0, 0, width, faceH, RADIUS).fill({ color: 0xffffff });
-      const band = new Graphics();
-      const bw = Math.max(26, width * 0.16);
-      const skew = faceH * 0.5;
-      band.poly([0, 0, bw, 0, bw - skew, faceH, -skew, faceH]).fill({ color: 0xffffff, alpha: 0.13 });
-      band
-        .poly([bw * 0.3, 0, bw * 0.7, 0, bw * 0.7 - skew, faceH, bw * 0.3 - skew, faceH])
-        .fill({ color: p.sheen[1], alpha: 0.16 });
-      band.x = -width;
-      band.mask = mask;
-      g.addChild(mask, band);
-      this.sheenGfx = band;
-    }
     if (this.iconGfx !== null) g.addChild(this.iconGfx);
     g.addChild(this.caption);
     this.applyFace();
@@ -308,9 +261,7 @@ export class Button extends Container {
   }
 
   override destroy(options?: Parameters<Container['destroy']>[0]): void {
-    Ticker.shared.remove(this.onSheenTick);
     Ticker.shared.remove(this.onHoverTick);
-    this.sheenGfx = null;
     super.destroy(options);
   }
 }

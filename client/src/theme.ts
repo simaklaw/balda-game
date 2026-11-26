@@ -1,4 +1,5 @@
 /** Палитры тёмной и светлой темы и управление активной темой. */
+import { ACCENTS, currentVariant } from './variants';
 
 export interface Palette {
   bg: number;
@@ -34,58 +35,60 @@ export interface Palette {
 
 export type ThemeKind = 'dark' | 'light';
 
+const ACCENT = ACCENTS[currentVariant()];
+
 export const DARK: Palette = {
-  // «Ночная типография»: чернильный баклажан, слоновая бумага, шампань, рубин и перламутр.
-  bg: 0x08060c,
-  panel: 0x241c30,
-  panelBorder: 0x4a3b57,
-  accent: 0xa51f40,
-  accentDark: 0x6a1129,
-  ai: 0xbba9dc,
-  cell: 0xf2e9d7,
-  cellBorder: 0xd9cbb0,
-  cellEmpty: 0x110c17,
-  cellNew: 0xc72c4e,
-  cellPath: 0xdcb46c,
-  text: 0xf3eadb,
-  textDim: 0xa59bb0,
-  letterText: 0x17121a,
-  danger: 0xff8493,
-  success: 0x93d4ac,
-  player: 0xe6c98a,
-  gold: 0xe6c98a,
-  tileEdge: 0xb4a283,
-  bgGlow: 0x2b1733,
-  frame: 0x33253c,
-  frameEdge: 0xbb9c62,
-  sheen: [0xf2d89a, 0xe9a8bb, 0xb7a2ea],
+  // «Апельсин на графите»: холодный графит цеха, тёплая бумага литер, один апельсиновый акцент.
+  bg: 0x14161a,
+  panel: 0x2b2f35,
+  panelBorder: 0x4a5058,
+  accent: ACCENT.hot,
+  accentDark: ACCENT.hotDk,
+  ai: 0x7da3c9,
+  cell: 0xf5f1e7,
+  cellBorder: 0xe3ddcf,
+  cellEmpty: 0x0b0d10,
+  cellNew: ACCENT.hot,
+  cellPath: 0xc8c4bc,
+  text: 0xefece5,
+  textDim: 0x9ba1a8,
+  letterText: 0x15171b,
+  danger: ACCENT.hot2,
+  success: 0x5fa872,
+  player: 0xc8c4bc,
+  gold: 0xc8c4bc,
+  tileEdge: 0x7c838a,
+  bgGlow: 0x1e2126,
+  frame: 0x3c4249,
+  frameEdge: 0x8a9096,
+  sheen: [0xc8c4bc, 0xc8c4bc, 0xc8c4bc],
 };
 
 export const LIGHT: Palette = {
-  // Дневная версия: жемчуг и шампань, глубокий рубин и аметист для акцентов.
-  bg: 0xe8dfd6,
-  panel: 0xfbf6ee,
-  panelBorder: 0xcdb9a3,
-  accent: 0x9d1d3d,
-  accentDark: 0x6c1229,
-  ai: 0x5b4a7c,
-  cell: 0xfffaf0,
-  cellBorder: 0xdccfb6,
-  cellEmpty: 0x2b2230,
-  cellNew: 0xa81f40,
-  cellPath: 0xb98a3a,
-  text: 0x1e1721,
-  textDim: 0x655a6b,
-  letterText: 0x17121a,
-  danger: 0xa81f40,
+  // Дневная версия: кремовая бумага, графитовые нейтрали, тот же апельсин, затемнённый.
+  bg: 0xefe7da,
+  panel: 0xf7efe0,
+  panelBorder: 0xcdbfa8,
+  accent: ACCENT.day,
+  accentDark: ACCENT.dayDk,
+  ai: 0x5a6b78,
+  cell: 0xfffbf3,
+  cellBorder: 0xe2d8c6,
+  cellEmpty: 0xc9bfac,
+  cellNew: ACCENT.day,
+  cellPath: 0x5f6468,
+  text: 0x1b1d20,
+  textDim: 0x5f646a,
+  letterText: 0x15171b,
+  danger: ACCENT.dayDk,
   success: 0x35704c,
-  player: 0x9d1d3d,
-  gold: 0x8a6626,
-  tileEdge: 0xc7b793,
-  bgGlow: 0xf8f0ea,
-  frame: 0x3b2d40,
-  frameEdge: 0xc4a46a,
-  sheen: [0xd9b36a, 0xd68aa2, 0x8f78c9],
+  player: 0x5f6468,
+  gold: 0x5f6468,
+  tileEdge: 0x8d8574,
+  bgGlow: 0xf8f0e4,
+  frame: 0xbdb2a0,
+  frameEdge: 0x45403a,
+  sheen: [0x8a8478, 0x8a8478, 0x8a8478],
 };
 
 let current: Palette = DARK;
