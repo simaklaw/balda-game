@@ -30,7 +30,7 @@ const ctxFor = async (vp, opts) => {
   if (!contexts.has(vp)) contexts.set(vp, await browser.newContext({ ...opts, reducedMotion: 'reduce' }));
   return contexts.get(vp);
 };
-const CONCURRENCY = Number(process.env.SHOT_CONCURRENCY ?? 3);
+const CONCURRENCY = Number(process.env.SHOT_CONCURRENCY ?? 1);
 const run = async ({ vp, opts, v, theme, screen, state }) => {
   const page = await (await ctxFor(vp, opts)).newPage();
   page.on('pageerror', (e) => { failed++; console.error('pageerror', v, theme, screen, state, e.message); });
@@ -47,7 +47,14 @@ const run = async ({ vp, opts, v, theme, screen, state }) => {
 };
 const queue = [...jobs];
 await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-  for (let j = queue.shift(); j !== undefined; j = queue.shift()) await run(j);
+  for (let j = queue.shift(); j !== undefined; j = queue.shift()) {
+    try {
+      await run(j);
+    } catch (e) {
+      console.error('повтор после сбоя', j.v, j.theme, j.screen, j.state, String(e).slice(0, 120));
+      await run(j);
+    }
+  }
 }));
 await browser.close();
 if (failed > 0) process.exit(1);
