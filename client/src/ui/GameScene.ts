@@ -198,6 +198,7 @@ export class GameScene {
       fontSize: 16,
       onTap: () => this.showHistory(),
     });
+    (window as unknown as { __scene: GameScene }).__scene = this;
     this.btnOk = new Button({
       caption: 'OK',
       sfx: 'confirm',

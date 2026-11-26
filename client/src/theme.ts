@@ -34,7 +34,7 @@ export interface Palette {
 
 export type ThemeKind = 'dark' | 'light';
 
-export const DARK: Palette = {
+const DARK_A: Palette = {
   // «Ночная типография»: чернильный баклажан, слоновая бумага, шампань, рубин и перламутр.
   bg: 0x08060c,
   panel: 0x241c30,
@@ -61,7 +61,7 @@ export const DARK: Palette = {
   sheen: [0xf2d89a, 0xe9a8bb, 0xb7a2ea],
 };
 
-export const LIGHT: Palette = {
+const LIGHT_A: Palette = {
   // Дневная версия: жемчуг и шампань, глубокий рубин и аметист для акцентов.
   bg: 0xe8dfd6,
   panel: 0xfbf6ee,
@@ -87,6 +87,26 @@ export const LIGHT: Palette = {
   frameEdge: 0xc4a46a,
   sheen: [0xd9b36a, 0xd68aa2, 0x8f78c9],
 };
+
+
+// ВРЕМЕННО (только для сравнительных скриншотов): палитра B из плана дизайна, ?pal=B.
+const DARK_B: Palette = {
+  bg: 0x101112, panel: 0x2b2e32, panelBorder: 0x4e5359, accent: 0xe2452b, accentDark: 0xb8331e, ai: 0x8fa3b0,
+  cell: 0xf2efe8, cellBorder: 0xd8d4cb, cellEmpty: 0x0a0b0c, cellNew: 0xe2452b, cellPath: 0xc8c4bc,
+  text: 0xedeae3, textDim: 0x9ea3a7, letterText: 0x141618, danger: 0xe2452b, success: 0x6fbf8a,
+  player: 0xc8c4bc, gold: 0xc8c4bc, tileEdge: 0x7a7f84, bgGlow: 0x1a1d20, frame: 0x3c4045, frameEdge: 0x8a8f94,
+  sheen: [0xc8c4bc, 0xc8c4bc, 0xc8c4bc],
+};
+const LIGHT_B: Palette = {
+  bg: 0xdad5ca, panel: 0xf2efe8, panelBorder: 0xa9a296, accent: 0xc1341c, accentDark: 0x9e2814, ai: 0x5a6b78,
+  cell: 0xfaf8f3, cellBorder: 0xe2ded5, cellEmpty: 0xc6c0b2, cellNew: 0xc1341c, cellPath: 0x6e7377,
+  text: 0x141618, textDim: 0x565b5f, letterText: 0x141618, danger: 0xc1341c, success: 0x3f7a55,
+  player: 0x6e7377, gold: 0x6e7377, tileEdge: 0x8a8f93, bgGlow: 0xe8e4da, frame: 0xbeb8aa, frameEdge: 0x8a8f93,
+  sheen: [0x6e7377, 0x6e7377, 0x6e7377],
+};
+const PAL_B = typeof location !== 'undefined' && location.search.includes('pal=B');
+export const DARK: Palette = PAL_B ? DARK_B : DARK_A;
+export const LIGHT: Palette = PAL_B ? LIGHT_B : LIGHT_A;
 
 let current: Palette = DARK;
 
