@@ -3,6 +3,7 @@ import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
 import { defaultConfigFor, pickStartWord } from '@balda/shared';
 import { LocalGameController } from '../game/LocalGameController';
+import { CommitWindow } from '../game/CommitWindow';
 import { SelectionModel } from '../game/SelectionModel';
 import { TIME_PRESETS, TimerModel } from '../game/TimerModel';
 import type { TimeControlKind } from '../game/TimerModel';
@@ -95,6 +96,11 @@ export class GameScene {
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private aiThinking = false;
   private destroyed = false;
+  /** Окно отмены: слово, обведённое пальцем, уходит через 400 мс, тап отменяет. */
+  private readonly commit = new CommitWindow<{ letter: string; cell: CellPos; path: CellPos[] }>(
+    400,
+    (move) => this.commitMove(move),
+  );
   private dragActive = false;
   private dragMoved = false;
   private gameOverShown = false;
@@ -269,7 +275,18 @@ export class GameScene {
     }
   }
 
+  /** Откат обведённого слова (тап в окне отмены, «Отмена», пас, конец времени). */
+  private cancelPendingMove(): boolean {
+    if (!this.commit.cancel()) return false;
+    this.selection.reset();
+    this.keyboard.visible = false;
+    sound.play('cancel');
+    this.refresh('Отменено — выделите заново');
+    return true;
+  }
+
   private onPointerDown(e: FederatedPointerEvent): void {
+    if (this.cancelPendingMove()) return;
     if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) return;
     const local = this.boardView.toLocal(e.global);
     const cell = this.boardView.cellAt(local.x, local.y);
@@ -302,8 +319,17 @@ export class GameScene {
     const moved = this.dragMoved;
     this.dragActive = false;
     this.dragMoved = false;
-    // Обвёл слово пальцем и отпустил — слово отправляется сразу, без OK.
-    if (wasDragging && moved && this.selection.canSubmit()) this.onSubmit();
+    // Обвёл слово пальцем и отпустил — слово уходит через окно отмены (400 мс) или сразу по OK.
+    if (!wasDragging || !moved || !this.selection.canSubmit()) return;
+    if (!this.controller.isHumanTurn || this.aiThinking) return;
+    const move = this.selection.toMove();
+    if (move === null) {
+      this.onSubmit();
+      return;
+    }
+    this.commit.begin(move);
+    sound.play('confirm');
+    this.refresh('Слово отправляется… коснитесь экрана, чтобы отменить');
   };
 
   private readonly onResize = (): void => {
@@ -362,12 +388,14 @@ export class GameScene {
   }
 
   private onCancel(): void {
+    this.commit.cancel();
     this.selection.reset();
     this.keyboard.visible = false;
     this.refresh();
   }
 
   private onPass(): void {
+    this.commit.cancel();
     if (!this.controller.isHumanTurn || this.aiThinking) return;
     this.selection.reset();
     this.keyboard.visible = false;
@@ -380,7 +408,9 @@ export class GameScene {
     this.scheduleAi();
   }
 
+  /** OK: применяет немедленно; если окно отмены открыто — закрывает его без двойного хода. */
   private onSubmit(): void {
+    if (this.commit.flush()) return;
     if (!this.controller.isHumanTurn || this.aiThinking) return;
     const move = this.selection.toMove();
     if (move === null) {
@@ -389,6 +419,11 @@ export class GameScene {
       this.refresh('Выделите слово, включая новую букву');
       return;
     }
+    this.commitMove(move);
+  }
+
+  private commitMove(move: { letter: string; cell: CellPos; path: CellPos[] }): void {
+    if (this.destroyed || this.gameOverShown || !this.controller.isHumanTurn || this.aiThinking) return;
     const result = this.controller.applyHumanMove(move);
     if (!result.ok) {
       sound.play('error');
@@ -453,6 +488,7 @@ export class GameScene {
 
   /** Истечение часов: классика — авто-пропуск, блиц/Фишер — поражение по времени. */
   private handleExpire(player: 0 | 1): void {
+    this.commit.cancel();
     const kind = this.options.timeControl;
     if (kind === 'blitz' || kind === 'fisher') {
       this.controller.game.declareTimeout(player);
@@ -796,6 +832,7 @@ export class GameScene {
 
   destroy(): void {
     this.destroyed = true;
+    this.commit.dispose();
     this.timer.stop();
     if (this.aiTimer !== null) {
       clearTimeout(this.aiTimer);
