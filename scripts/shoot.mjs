@@ -31,7 +31,7 @@ for (const [vp, opts] of Object.entries(viewports)) {
       const url = `http://localhost:8080/?shots=1&variant=${v}&theme=${theme}&screen=${screen}&state=${state}&seed=20260101`;
       await page.goto(url);
       try {
-        await page.waitForFunction('window.__shotReady === true', null, { timeout: 15000 });
+        await page.waitForFunction('window.__shotReady === true', null, { timeout: 90000 });
       } catch {
         failed++;
         console.error('не дождались __shotReady', url);

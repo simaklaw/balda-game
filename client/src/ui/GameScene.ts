@@ -287,7 +287,7 @@ export class GameScene {
   /** Детерминированная подготовка кадра: четыре полухода по сценарию, затем нужное состояние. */
   private applyShotState(state: ShotSpec['state']): void {
     const t0 = performance.now();
-    console.warn('shot: start');
+    console.warn('shot: start at', Math.round(t0));
     const g = this.controller.game;
     const move = (player: 0 | 1, difficulty: Difficulty): boolean => {
       const c = findAiMove(g.board, g.dawg, g.config, g.usedWords, difficulty, Math.random);
