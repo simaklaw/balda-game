@@ -1,7 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade } from '../theme';
-import { linearGradient } from './gradients';
+import { drawSlab } from './Slab';
 import { tileMetrics } from './tileMetrics';
 
 export interface BoardHighlight {
@@ -93,11 +93,8 @@ export class BoardView extends Container {
     for (let row = 0; row < this.boardSize; row++) {
       for (let col = 0; col < this.boardSize; col++) {
         const { x, y } = this.cellOrigin(row, col);
-        grid.roundRect(x, y, slot, slot, slotRadius).fill({ color: shade(P.cellEmpty, -0.35) });
+        drawSlab(grid, { x, y, w: slot, h: slot, lip: 0, radius: slotRadius, face: P.cellEmpty, edge: P.cellEmpty, recessed: true });
         grid.roundRect(x + 0.5, y + 0.5, slot - 1, slot - 1, slotRadius).stroke({ width: 1, color: P.frameEdge, alpha: 0.22 });
-        // Утопленное гнездо: тёмная тень сверху и тонкий отблеск снизу.
-        grid.rect(x + 2, y + 1, slot - 4, 4).fill({ color: 0x000000, alpha: 0.4 });
-        grid.rect(x + 3, y + slot - 2, slot - 6, 1).fill({ color: 0xffffff, alpha: 0.07 });
         // Реперный крест в центре пустого гнезда.
         const cx = x + slot / 2;
         const cy = y + slot / 2;
@@ -210,21 +207,12 @@ export class BoardView extends Container {
         view.position.set(x + size / 2, y + size / 2 - lip / 2);
 
         if (letter !== '' && !isNew) {
-          // Литера: тень, боковая грань (высота шрифта), бумажное лицо, печатная рамка и киноварная метка.
-          tiles.roundRect(x - 1, y + lip + 3, size + 2, size - lip, radius + 1).fill({ color: 0x000000, alpha: 0.25 });
+          // Литера: плита (тень, боковая грань, бумажное лицо, блик) + печатная рамка на крупных.
           tiles.roundRect(x, y + lip + 1, size, size - lip, radius).fill({ color: 0x000000, alpha: 0.4 });
-          // Боковая грань со скосом: светлее сверху, темнее у основания.
-          tiles
-            .roundRect(x, y + lip, size, size - lip, radius)
-            .fill(linearGradient(true, [[0, palette().tileEdge], [1, shade(palette().tileEdge, -0.2)]]));
-          // Лицо освещено сверху: верх чуть светлее низа.
-          tiles
-            .roundRect(x, y, size, size - lip, radius)
-            .fill(linearGradient(true, [[0, shade(palette().cell, 0.05)], [1, shade(palette().cell, -0.05)]]));
-          tiles
-            .moveTo(x + radius, y + 1)
-            .lineTo(x + size - radius, y + 1)
-            .stroke({ width: 1, color: 0xffffff, alpha: 0.4 });
+          drawSlab(tiles, {
+            x, y, w: size, h: size, lip, radius,
+            face: palette().cell, edge: palette().tileEdge,
+          });
           // Печатная рамка — только на крупных фишках; на мелких она даёт шум.
           if (size >= 52) {
             tiles
