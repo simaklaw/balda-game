@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { FONT_FAMILY, LETTER_FONT, palette } from '../theme';
+import { UI_FONT, LETTER_FONT, palette } from '../theme';
 import { TabularNumber } from './TabularNumber';
 
 export interface HudLabels {
@@ -42,7 +42,7 @@ export class HudView extends Container {
   constructor(width: number, labels: HudLabels = {}) {
     super();
     const name = (text: string, color: number): Text =>
-      new Text({ text, style: { fontFamily: FONT_FAMILY, fontSize: 13, fontWeight: '600', fill: color } });
+      new Text({ text, style: { fontFamily: UI_FONT, fontSize: 13, fontWeight: '600', fill: color } });
     const score = (color: number): TabularNumber => new TabularNumber(26, color);
     this.humanName = name(labels.human ?? 'Вы', palette().player);
     this.opponentName = name(labels.opponent ?? 'Бот', palette().ai);
@@ -55,7 +55,7 @@ export class HudView extends Container {
     this.opponentInitial = initial(this.fullNames[1]);
     this.status = new Text({
       text: '',
-      style: { fontFamily: FONT_FAMILY, fontSize: 15, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
     });
     this.addChild(this.cards, this.humanInitial, this.opponentInitial, this.humanName, this.humanScore, this.opponentName, this.opponentScore, this.status);
     this.layout(width);

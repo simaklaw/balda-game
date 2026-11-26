@@ -30,12 +30,14 @@ const cssBackground = (): string => pageBackground();
 const nextFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** Шрифты лежат в public/fonts (OFL); при сбое остаётся запасной serif. */
+/** Кириллица, ASCII и типографская пунктуация — ровно то, что оставлено в сабсете файлов. */
+const SUBSET_RANGE = 'U+0020-007E,U+00A0-00BF,U+00D7,U+0400-045F,U+0490-0491,U+2010-2027,U+2030-203A,U+2116,U+2190-2193,U+2212';
+
+/** Шрифты лежат в public/fonts (OFL, сабсет); при сбое остаётся запасной serif. */
 async function loadFonts(): Promise<void> {
   const faces: Array<[string, string, FontFaceDescriptors]> = [
-    ['Plex Serif', 'PlexSerif-Bold.woff', { weight: '700' }],
-    ['Lora', 'Lora-Regular.woff', { weight: '400' }],
-    ['Lora', 'Lora-BoldItalic.woff', { weight: '700', style: 'italic' }],
+    ['Plex Serif', 'PlexSerif-Bold.woff', { weight: '700', unicodeRange: SUBSET_RANGE }],
+    ['Lora', 'Lora-BoldItalic.woff', { weight: '700', style: 'italic', unicodeRange: SUBSET_RANGE }],
   ];
   await Promise.all(
     faces.map(async ([family, file, desc]) => {

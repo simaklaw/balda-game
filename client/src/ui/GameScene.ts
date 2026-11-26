@@ -20,7 +20,7 @@ import { safeInsets } from './safeArea';
 import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
 import { letterSalute } from './salute';
-import { DISPLAY_FONT, FONT_FAMILY, palette } from '../theme';
+import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
 import { shouldReduceMotion } from '../perf';
 
 export interface GameSceneOptions {
@@ -152,7 +152,7 @@ export class GameScene {
 
     this.timerText = new Text({
       text: '',
-      style: { fontFamily: FONT_FAMILY, fontSize: 15, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
     });
     this.timerText.anchor.set(0.5, 0);
     this.timerText.visible = false;
@@ -160,7 +160,7 @@ export class GameScene {
 
     this.wordPreview = new Text({
       text: '',
-      style: { fontFamily: FONT_FAMILY, fontSize: 20, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 20, fill: palette().text },
     });
     this.wordPreview.anchor.set(0.5, 0);
     this.view.addChild(this.wordPreview);
@@ -636,7 +636,7 @@ export class GameScene {
     overlay.addChild(panel);
     const title = new Text({
       text: 'История ходов',
-      style: { fontFamily: FONT_FAMILY, fontSize: 20, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 20, fill: palette().text },
     });
     title.anchor.set(0.5);
     title.position.set(width / 2, panelY + 32);
@@ -644,7 +644,7 @@ export class GameScene {
     if (visible.length === 0) {
       const empty = new Text({
         text: 'Ходов ещё не было',
-        style: { fontFamily: FONT_FAMILY, fontSize, fill: palette().textDim },
+        style: { fontFamily: UI_FONT, fontSize, fill: palette().textDim },
       });
       empty.anchor.set(0.5);
       empty.position.set(width / 2, panelY + 76);
@@ -666,7 +666,7 @@ export class GameScene {
         const line = new Text({
           text: lineText,
           style: {
-            fontFamily: FONT_FAMILY,
+            fontFamily: UI_FONT,
             fontSize,
             fill: palette().text,
             wordWrap: true,
@@ -693,7 +693,7 @@ export class GameScene {
       });
       const tapHint = new Text({
         text: 'Нажмите «?» у слова, чтобы открыть толкование',
-        style: { fontFamily: FONT_FAMILY, fontSize: 12, fill: palette().textDim },
+        style: { fontFamily: UI_FONT, fontSize: 12, fill: palette().textDim },
       });
       tapHint.anchor.set(0.5);
       tapHint.position.set(width / 2, panelY + panelHeight - 78);
@@ -785,7 +785,7 @@ export class GameScene {
     overlay.addChild(titleText);
     const scoreText = new Text({
       text: human + ' : ' + ai,
-      style: { fontFamily: FONT_FAMILY, fontSize: 28, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 28, fill: palette().text },
     });
     scoreText.anchor.set(0.5);
     scoreText.position.set(width / 2, panelY + 104);
@@ -793,7 +793,7 @@ export class GameScene {
     if (over.reason !== '') {
       const reason = new Text({
         text: over.reason,
-        style: { fontFamily: FONT_FAMILY, fontSize: 15, fill: palette().textDim },
+        style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
       });
       reason.anchor.set(0.5);
       reason.position.set(width / 2, panelY + 134);

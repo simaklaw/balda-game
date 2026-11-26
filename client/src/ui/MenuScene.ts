@@ -7,7 +7,7 @@ import type { LeaderboardRow } from '../platform/types';
 import { safeInsets } from './safeArea';
 import { Button } from './Button';
 import { prefersReducedMotion, spring, stepSpring } from './spring';
-import { FONT_FAMILY, LETTER_FONT, palette, setTheme, shade, themeKind } from '../theme';
+import { UI_FONT, LETTER_FONT, palette, setTheme, shade, themeKind } from '../theme';
 import { sound } from '../audio/Sound';
 
 export interface MenuSelection {
@@ -184,28 +184,28 @@ export class MenuScene {
     this.title = new TitleSorts('БАЛДА');
     this.subtitle = new Text({
       text: 'словесная игра',
-      style: { fontFamily: FONT_FAMILY, fontSize: 18, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 18, fill: palette().textDim },
     });
     this.subtitle.anchor.set(0.5);
     this.diffLabel = new Text({
       text: 'Сложность бота',
-      style: { fontFamily: FONT_FAMILY, fontSize: 17, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 17, fill: palette().text },
     });
     this.diffLabel.anchor.set(0.5, 0);
     this.sizeLabel = new Text({
       text: 'Размер поля',
-      style: { fontFamily: FONT_FAMILY, fontSize: 17, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 17, fill: palette().text },
     });
     this.sizeLabel.anchor.set(0.5, 0);
     this.timeLabel = new Text({
       text: 'Контроль времени',
-      style: { fontFamily: FONT_FAMILY, fontSize: 17, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 17, fill: palette().text },
     });
     this.timeLabel.anchor.set(0.5, 0);
     this.hint = new Text({
       text: this.dictInfo === '' ? HINT_TEXT : HINT_TEXT + '\n' + this.dictInfo,
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 13,
         fill: palette().textDim,
         wordWrap: true,
@@ -402,7 +402,7 @@ export class MenuScene {
     overlay.addChild(panel);
     const title = new Text({
       text: 'Как играть',
-      style: { fontFamily: FONT_FAMILY, fontSize: 22, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 22, fill: palette().text },
     });
     title.anchor.set(0.5);
     title.position.set(width / 2, panelY + 34);
@@ -410,7 +410,7 @@ export class MenuScene {
     const body = new Text({
       text: RULES_TEXT,
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 14,
         fill: palette().text,
         wordWrap: true,
@@ -472,7 +472,7 @@ export class MenuScene {
     );
     const title = new Text({
       text: 'Локальный рейтинг',
-      style: { fontFamily: FONT_FAMILY, fontSize: 20, fill: palette().text },
+      style: { fontFamily: UI_FONT, fontSize: 20, fill: palette().text },
     });
     title.anchor.set(0.5);
     title.position.set(width / 2, panelY + 32);
@@ -480,7 +480,7 @@ export class MenuScene {
     if (this.leaderboard.length === 0) {
       const empty = new Text({
         text: 'Сыграйте партию против бота,\nчтобы попасть в рейтинг',
-        style: { fontFamily: FONT_FAMILY, fontSize, fill: palette().textDim, align: 'center' },
+        style: { fontFamily: UI_FONT, fontSize, fill: palette().textDim, align: 'center' },
       });
       empty.anchor.set(0.5);
       empty.position.set(width / 2, panelY + 78);
@@ -489,7 +489,7 @@ export class MenuScene {
       this.leaderboard.forEach((entry, i) => {
         const line = new Text({
           text: i + 1 + '. ' + entry.score + '  ·  ' + formatEntry(entry),
-          style: { fontFamily: FONT_FAMILY, fontSize, fill: i === 0 ? palette().accent : palette().text, lineHeight },
+          style: { fontFamily: UI_FONT, fontSize, fill: i === 0 ? palette().accent : palette().text, lineHeight },
         });
         line.anchor.set(0.5, 0);
         line.position.set(width / 2, panelY + 58 + i * lineHeight);
@@ -500,7 +500,7 @@ export class MenuScene {
       const nativeY = panelY + 58 + this.leaderboard.length * lineHeight;
       const caption = new Text({
         text: 'Топ площадки',
-        style: { fontFamily: FONT_FAMILY, fontSize: 13, fill: palette().textDim },
+        style: { fontFamily: UI_FONT, fontSize: 13, fill: palette().textDim },
       });
       caption.anchor.set(0.5, 0);
       caption.position.set(width / 2, nativeY);
@@ -509,7 +509,7 @@ export class MenuScene {
         const label = row.name === '' ? 'Игрок' : row.name;
         const line = new Text({
           text: row.rank + '. ' + label + ' — ' + row.score,
-          style: { fontFamily: FONT_FAMILY, fontSize, fill: palette().text, lineHeight },
+          style: { fontFamily: UI_FONT, fontSize, fill: palette().text, lineHeight },
         });
         line.anchor.set(0.5, 0);
         line.position.set(width / 2, nativeY + 24 + i * lineHeight);

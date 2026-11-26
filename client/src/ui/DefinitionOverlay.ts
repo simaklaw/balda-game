@@ -4,7 +4,7 @@ import type { MoveHistoryEntry } from '@balda/shared';
 import { lookupWord } from '../dict/definitions';
 import { Button } from './Button';
 import { safeInsets } from './safeArea';
-import { FONT_FAMILY, palette } from '../theme';
+import { UI_FONT, palette } from '../theme';
 
 /** Толкование слова из локального словаря или Wiktionary в модальной панели поверх parent. */
 export function showDefinitionOverlay(app: Application, parent: Container, word: string): void {
@@ -21,7 +21,7 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   overlay.addChild(panel);
   const title = new Text({
     text: word.toUpperCase(),
-    style: { fontFamily: FONT_FAMILY, fontSize: 24, fill: palette().text },
+    style: { fontFamily: UI_FONT, fontSize: 24, fill: palette().text },
   });
   title.anchor.set(0.5);
   title.position.set(width / 2, panelY + 40);
@@ -29,7 +29,7 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   const body = new Text({
     text: '',
     style: {
-      fontFamily: FONT_FAMILY,
+      fontFamily: UI_FONT,
       fontSize: 15,
       fill: palette().text,
       wordWrap: true,
@@ -42,7 +42,7 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   overlay.addChild(body);
   const source = new Text({
     text: 'Источник: Викисловарь · CC BY-SA 4.0 ↗',
-    style: { fontFamily: FONT_FAMILY, fontSize: 11, fill: palette().textDim },
+    style: { fontFamily: UI_FONT, fontSize: 11, fill: palette().textDim },
   });
   source.anchor.set(0.5);
   source.eventMode = 'static';
@@ -133,7 +133,7 @@ export function showWordsOverlay(
   );
   const title = new Text({
     text: 'Слова партии',
-    style: { fontFamily: FONT_FAMILY, fontSize: 20, fill: palette().text },
+    style: { fontFamily: UI_FONT, fontSize: 20, fill: palette().text },
   });
   title.anchor.set(0.5);
   title.position.set(width / 2, panelY + 32);
@@ -144,7 +144,7 @@ export function showWordsOverlay(
     const line = new Text({
       text: firstIndex + i + 1 + '. ' + names[entry.player === 0 ? 0 : 1] + ': ' + entry.word.toUpperCase() + ' (+' + entry.points + ')',
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 14,
         fill: palette().text,
         wordWrap: true,
@@ -171,7 +171,7 @@ export function showWordsOverlay(
   });
   const hint = new Text({
     text: visible.length === 0 ? 'Ходов ещё не было' : 'Нажмите «?» у слова, чтобы открыть толкование',
-    style: { fontFamily: FONT_FAMILY, fontSize: 12, fill: palette().textDim },
+    style: { fontFamily: UI_FONT, fontSize: 12, fill: palette().textDim },
   });
   hint.anchor.set(0.5);
   hint.position.set(width / 2, panelY + panelHeight - 78);

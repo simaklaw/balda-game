@@ -1,5 +1,5 @@
 import { Container, Graphics, Text } from 'pixi.js';
-import { FONT_FAMILY, palette } from '../theme';
+import { UI_FONT, palette } from '../theme';
 import { Button } from './Button';
 import { unfitMessage } from './layout';
 
@@ -19,7 +19,7 @@ export class UnfitNotice extends Container {
     this.text = new Text({
       text: '',
       style: {
-        fontFamily: FONT_FAMILY,
+        fontFamily: UI_FONT,
         fontSize: 18,
         fill: palette().text,
         align: 'center',
