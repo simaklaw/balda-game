@@ -20,6 +20,7 @@ import { safeInsets } from './safeArea';
 import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
 import { letterSalute } from './salute';
+import { transferChips } from './chips';
 import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
 import { shouldReduceMotion } from '../perf';
 
@@ -730,6 +731,19 @@ export class GameScene {
     {
       const [me, bot] = [this.controller.game.players[0]!.score, this.controller.game.players[1]!.score];
       sound.play(me > bot ? 'win' : me < bot ? 'lose' : 'draw');
+      if (me !== bot) {
+        // После паузы на чтение итога: заготовки от проигравшего к победителю, счёт проигравшего не меняется.
+        const win: 0 | 1 = me > bot ? 0 : 1;
+        const lose: 0 | 1 = win === 0 ? 1 : 0;
+        setTimeout(() => {
+          if (this.destroyed) return;
+          const toLayer = (side: 0 | 1): { x: number; y: number } => {
+            const p = this.hud.cardBottom(side);
+            return this.view.toLocal(this.hud.toGlobal(p));
+          };
+          transferChips(this.view, toLayer(lose), toLayer(win), Math.abs(me - bot), (landed) => this.hud.setMargin(win, landed));
+        }, 300);
+      }
       if (me > bot) {
         const word = bestWord(this.controller.game.history, 0);
         setTimeout(() => {
