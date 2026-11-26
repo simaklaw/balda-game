@@ -1,5 +1,6 @@
 import { Container, Graphics, Text, Ticker } from 'pixi.js';
 import { drawSlab } from './Slab';
+import { stepToward } from './hoverStep';
 import { UI_FONT, luminance, palette, shade, textColorOn } from '../theme';
 import { sound } from '../audio/Sound';
 import type { SoundName } from '../audio/Sound';
@@ -42,6 +43,27 @@ export class Button extends Container {
   private enabled = true;
   private pressed = false;
   private hovered = false;
+  /** Плавный переход hover: 0…1, 140 мс. Реакция начинается сразу, завершается плавно. */
+  private hoverT = 0;
+  private readonly onHoverTick = (tk: Ticker): void => {
+    const target = this.hovered ? 1 : 0;
+    const next = stepToward(this.hoverT, target, tk.deltaMS);
+    this.hoverT = next;
+    this.draw();
+    if (next === target) Ticker.shared.remove(this.onHoverTick);
+  };
+
+  private setHovered(value: boolean): void {
+    if (this.hovered === value) return;
+    this.hovered = value;
+    if (prefersReducedMotion()) {
+      this.hoverT = value ? 1 : 0;
+      this.draw();
+      return;
+    }
+    Ticker.shared.remove(this.onHoverTick);
+    Ticker.shared.add(this.onHoverTick);
+  }
   private magX = 0;
   private magY = 0;
   private magS = 1;
@@ -100,17 +122,15 @@ export class Button extends Container {
     this.on('pointerupoutside', () => this.setPressed(false));
     this.on('pointerover', () => {
       if (!this.enabled) return;
-      this.hovered = true;
-      this.draw();
+      this.setHovered(true);
       this.replayShimmer();
     });
     this.on('pointerout', () => {
-      this.hovered = false;
+      this.setHovered(false);
       this.setPressed(false);
-      this.draw();
     });
     this.on('pointercancel', () => {
-      this.hovered = false;
+      this.setHovered(false);
       this.setPressed(false);
     });
     this.on('pointertap', () => {
@@ -203,7 +223,7 @@ export class Button extends Container {
     g.removeChildren();
     this.sheenGfx = null;
     // Светлые кнопки (дневная тема) — мягкий перепад, чтобы низ не серел.
-    const lift = this.hovered && this.enabled && !this.pressed ? 0.04 : 0;
+    const lift = this.enabled && !this.pressed ? 0.04 * this.hoverT : 0;
     const top = shade(base, this.pressed ? -0.03 : (bright ? 0.12 : 0.17) + lift);
     const bottom = shade(base, this.pressed ? (bright ? -0.2 : -0.34) : bright ? -0.09 : -0.24);
     const face = new Graphics();
@@ -222,7 +242,7 @@ export class Button extends Container {
       .stroke({
         width: 1,
         color: accentLike ? p.sheen[0] : p.frameEdge,
-        alpha: this.enabled ? (this.hovered ? 0.9 : accentLike ? 0.7 : 0.5) : 0.2,
+        alpha: this.enabled ? (accentLike ? 0.7 : 0.5) + (0.9 - (accentLike ? 0.7 : 0.5)) * this.hoverT : 0.2,
       });
     this.caption.style.fill = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
     const ink = this.enabled ? (this.options.textColor ?? Button.textOn(base)) : p.textDim;
@@ -289,6 +309,7 @@ export class Button extends Container {
 
   override destroy(options?: Parameters<Container['destroy']>[0]): void {
     Ticker.shared.remove(this.onSheenTick);
+    Ticker.shared.remove(this.onHoverTick);
     this.sheenGfx = null;
     super.destroy(options);
   }
