@@ -86,7 +86,7 @@ export class ActionStrip extends Container {
     for (const b of this.times) {
       b.setWidth(bw);
       b.position.set(tx, 0);
-      tx += timeW + GAP;
+      tx += bw + GAP;
     }
   }
 }
