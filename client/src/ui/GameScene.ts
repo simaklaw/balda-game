@@ -61,7 +61,7 @@ export interface GameSceneCallbacks {
   onRestart: (options: GameSceneOptions) => void;
   /** Партия завершена; аргумент — очки игрока (для локального рейтинга). */
   /** Результат: победитель определяет исход. Возвращает строку для итога (например, «+500 фишек») или null. */
-  onGameOver?: (score: number, outcome: 'win' | 'draw' | 'loss') => string | null;
+  onGameOver?: (score: number, outcome: 'win' | 'draw' | 'loss', words: string[]) => string | null;
 }
 
 const ERROR_TEXT: Record<MoveErrorCode, string> = {
@@ -880,7 +880,7 @@ export class GameScene {
     this.timer.stop();
     // Результат фиксируется один раз, до показа оверлея (для локального рейтинга).
     const winner = this.controller.game.winner;
-    this.resultNote = this.callbacks.onGameOver?.(this.controller.game.players[0]!.score, winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw') ?? null;
+    this.resultNote = this.callbacks.onGameOver?.(this.controller.game.players[0]!.score, winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw', this.controller.game.history.filter((h) => h.player === 0 && h.word !== '').map((h) => h.word)) ?? null;
     this.buildGameOverOverlay();
   }
 

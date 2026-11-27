@@ -1,12 +1,21 @@
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import { questDone, questTitle } from '../economy/progress';
+import type { LeagueInfo, Quest } from '../economy/progress';
 import { DIFFICULTY_CAPTION, TABLES, fmt, lockReason, tablePayout } from '../economy/tables';
 import type { Table } from '../economy/tables';
 import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
 import { Button } from './Button';
 import { safeInsets } from './safeArea';
 
+export interface TablesInfo {
+  elo: number;
+  league: LeagueInfo;
+  quest: Quest;
+}
+
 export interface TablesSceneCallbacks {
   onBack: () => void;
+  onClaim: () => void;
   onPlay: (table: Table) => void;
 }
 
@@ -18,10 +27,17 @@ export class TablesScene {
   private readonly hint: Text;
   private readonly rows: Button[] = [];
   private readonly back: Button;
+  private readonly league: Text;
+  private readonly note = new Container();
+  private readonly noteBg = new Graphics();
+  private readonly noteTitle: Text;
+  private readonly noteInfo: Text;
+  private readonly claim: Button | null;
 
   constructor(
     private readonly app: Application,
     private readonly coins: number,
+    private readonly info: TablesInfo,
     callbacks: TablesSceneCallbacks,
   ) {
     this.title = new Text({
@@ -39,7 +55,39 @@ export class TablesScene {
       style: { fontFamily: UI_FONT, fontSize: 13, fill: palette().textDim, align: 'center', wordWrap: true, wordWrapWidth: 320 },
     });
     this.hint.anchor.set(0.5, 0);
-    this.view.addChild(this.title, this.balance, this.hint);
+    this.league = new Text({
+      text:
+        info.league.name +
+        ' · Эло ' +
+        info.elo +
+        (info.league.next !== null ? ' · до «' + info.league.next.name + '» ' + info.league.next.need : ''),
+      style: { fontFamily: UI_FONT, fontSize: 13, fill: palette().textDim },
+    });
+    this.league.anchor.set(0.5, 0);
+    // Записка задания дня: единственный жёлтый предмет на экране, с загнутым углом.
+    this.noteTitle = new Text({ text: questTitle(info.quest), style: { fontFamily: UI_FONT, fontSize: 13, fontWeight: '700', fill: 0x2a2310 } });
+    const progress = info.quest.claimed
+      ? 'Награда получена'
+      : info.quest.progress + ' из ' + info.quest.goal + ' · награда ' + fmt(info.quest.reward) + ' ф.';
+    this.noteInfo = new Text({ text: progress, style: { fontFamily: UI_FONT, fontSize: 12, fill: 0x4a3f1e } });
+    this.note.addChild(this.noteBg, this.noteTitle, this.noteInfo);
+    this.note.rotation = (-0.5 * Math.PI) / 180;
+    if (questDone(info.quest) && !info.quest.claimed) {
+      this.claim = new Button({
+        caption: 'Забрать',
+        sfx: 'confirm',
+        width: 84,
+        height: 28,
+        fontSize: 13,
+        onTap: () => {
+          setTimeout(() => callbacks.onClaim(), 0);
+        },
+      });
+      this.note.addChild(this.claim);
+    } else {
+      this.claim = null;
+    }
+    this.view.addChild(this.title, this.balance, this.league, this.note, this.hint);
 
     for (const table of TABLES) {
       const reason = lockReason(table, coins);
@@ -95,7 +143,8 @@ export class TablesScene {
     const compact = availH < 420;
     const titleFont = compact ? 26 : 34;
     this.title.style.fontSize = titleFont;
-    const headerH = titleFont + 8 + 22 + 8;
+    const noteH = 54;
+    const headerH = titleFont + 8 + 22 + 20 + noteH + 8;
     const hintH = compact || cols === 2 ? 0 : 34;
     this.hint.visible = hintH > 0;
     const backH = compact ? 36 : 44;
@@ -109,7 +158,19 @@ export class TablesScene {
     this.title.position.set(width / 2, y);
     y += titleFont + 8;
     this.balance.position.set(width / 2, y);
-    y += 22 + 8;
+    y += 22;
+    this.league.position.set(width / 2, y);
+    y += 20;
+    const noteW = Math.min(360, width - 32);
+    this.noteBg.clear();
+    this.noteBg.rect(0, 0, noteW, noteH).fill({ color: 0xf4e3a0 });
+    this.noteBg.rect(0, noteH - 3, noteW, 3).fill({ color: 0xd8c47a });
+    this.noteBg.poly([noteW - 16, noteH, noteW, noteH - 16, noteW, noteH]).fill({ color: 0xc9b46a });
+    this.noteTitle.position.set(12, 8);
+    this.noteInfo.position.set(12, 30);
+    this.claim?.position.set(noteW - 84 - 14, 8);
+    this.note.position.set(Math.floor((width - noteW) / 2), y);
+    y += noteH + 8;
     if (hintH > 0) {
       this.hint.position.set(width / 2, y - 4);
       y += hintH;

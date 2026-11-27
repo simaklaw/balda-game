@@ -16,10 +16,12 @@ import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock } from './audio/Sound';
 import { GameScene, TIME_OFFER_SECONDS } from './ui/GameScene';
 import type { GameEconomy, GameSceneOptions } from './ui/GameScene';
-import { ECON, buyTime, enterTable, hintCost, settle, useHint } from './economy/econ';
+import { ECON, buyTime, claimQuest, enterTable, hintCost, settle, useHint } from './economy/econ';
 import type { Outcome, Session, Wallet } from './economy/econ';
 import { fmt } from './economy/tables';
 import type { Table } from './economy/tables';
+import { PROGRESS_KEY, applyGame, dayKey, ensureToday, leagueOf, parseProgress, questDone, serializeProgress } from './economy/progress';
+import type { Progress } from './economy/progress';
 import { WALLET_KEY, parseWallet, serializeWallet } from './economy/walletStore';
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
@@ -265,6 +267,17 @@ async function bootstrap(): Promise<void> {
   } catch {
     /* без хранилища играем со стартовым кошельком */
   }
+  // Прогресс: эло против бота, лига, серия и задание дня (сбрасывается по дате).
+  const today = (): string => dayKey(new Date());
+  let progress: Progress = parseProgress(null, today());
+  try {
+    progress = parseProgress(await adapter.storage.get(PROGRESS_KEY), today());
+  } catch {
+    /* без хранилища — новый прогресс */
+  }
+  const saveProgress = (): void => {
+    void adapter.storage.set(PROGRESS_KEY, serializeProgress(progress)).catch(() => undefined);
+  };
   let session: Session | null = null;
   const saveWallet = (): void => {
     void adapter.storage.set(WALLET_KEY, serializeWallet(wallet)).catch(() => undefined);
@@ -311,8 +324,10 @@ async function bootstrap(): Promise<void> {
         economy,
         onMenu: () => void afterGameOver(showMenu),
         onRestart: (nextOptions) => void afterGameOver(() => restartGame(nextOptions)),
-        onGameOver: (score, outcome) => {
+        onGameOver: (score, outcome, words) => {
           saveResult(options, score);
+          progress = applyGame(progress, { outcome, difficulty: options.difficulty, score, words }, today());
+          saveProgress();
           return settleGame(outcome);
         },
       }),
@@ -385,10 +400,28 @@ async function bootstrap(): Promise<void> {
     );
   };
 
+  /** Награда за задание дня: ровно один раз. */
+  const claimReward = (): void => {
+    progress = ensureToday(progress, today());
+    const q = progress.quest;
+    if (questDone(q) && !q.claimed) {
+      const r = claimQuest(wallet, { id: q.date, claimed: q.claimed }, q.reward);
+      if (r.ok) {
+        wallet = r.wallet;
+        progress = { ...progress, quest: { ...q, claimed: true } };
+        saveWallet();
+        saveProgress();
+      }
+    }
+    showTables();
+  };
+
   const showTables = (): void => {
+    progress = ensureToday(progress, today());
     setScene(
-      new TablesScene(app, wallet.coins, {
+      new TablesScene(app, wallet.coins, { elo: progress.elo, league: leagueOf(progress.elo), quest: progress.quest }, {
         onBack: showMenu,
+        onClaim: claimReward,
         onPlay: (table: Table) => {
           const ok = playAtStake({
             dawg,
