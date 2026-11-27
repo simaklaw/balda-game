@@ -1,3 +1,4 @@
+import { announce, mapKey } from '../a11y';
 import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
@@ -254,6 +255,7 @@ export class GameScene {
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('keydown', this.onKeyDown);
     document.addEventListener('visibilitychange', this.onVisibility);
 
     this.timer.startTurn(0, performance.now());
@@ -654,6 +656,24 @@ export class GameScene {
     this.btnOk.setEnabled(value && this.selection.canSubmit());
   }
 
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.destroyed || this.gameOverShown || e.repeat) return;
+    const action = mapKey(e);
+    if (action === null) return;
+    if (action.kind === 'letter') {
+      if (this.selection.snapshot.phase === 'choosingLetter') {
+        e.preventDefault();
+        this.onLetter(action.letter);
+      }
+    } else if (action.kind === 'submit') {
+      e.preventDefault();
+      this.onSubmit();
+    } else if (this.selection.snapshot.phase !== 'idle') {
+      e.preventDefault();
+      this.onCancel();
+    }
+  };
+
   private refresh(statusOverride?: string): void {
     const game = this.controller.game;
     const snap = this.selection.snapshot;
@@ -671,6 +691,7 @@ export class GameScene {
     } else {
       status = 'Ведите по буквам · OK — отправить';
     }
+    announce(status);
     this.hud.update(
       game.players[0]!.score,
       game.players[1]!.score,
@@ -987,6 +1008,7 @@ export class GameScene {
     this.app.stage.off('pointerup', this.stageUp);
     this.app.stage.off('pointerupoutside', this.stageUp);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('keydown', this.onKeyDown);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.view.destroy({ children: true });
   }
