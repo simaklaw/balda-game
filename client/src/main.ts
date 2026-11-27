@@ -26,6 +26,7 @@ import { WALLET_KEY, parseWallet, serializeWallet } from './economy/walletStore'
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
 import { OnlineGameScene } from './ui/OnlineGameScene';
+import { openFriendDialog } from './ui/FriendDialog';
 import { TablesScene } from './ui/TablesScene';
 
 interface Scene {
@@ -391,6 +392,21 @@ async function bootstrap(): Promise<void> {
         adapter.storage,
         {
           onBack: showMenu,
+          // Временный тестовый режим: партия с другом по кодам, без сервера и без ставок.
+          onFriend: () =>
+            openFriendDialog({
+              name: playerName,
+              dawg,
+              onReady: (net, state) =>
+                setScene(
+                  new OnlineGameScene(app, net, state, {
+                    onMenu: () => {
+                      net.close();
+                      showMenu();
+                    },
+                  }),
+                ),
+            }),
           onGameStarted: (net, state) =>
             setScene(
               new OnlineGameScene(app, net, state, {

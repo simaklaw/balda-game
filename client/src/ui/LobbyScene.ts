@@ -13,6 +13,8 @@ import { UI_FONT, palette } from '../theme';
 export interface LobbySceneCallbacks {
   onBack: () => void;
   onGameStarted: (client: NetClient, state: RoomState) => void;
+  /** Игра с другом по кодам (временный тестовый режим без сервера). */
+  onFriend?: () => void;
 }
 
 /** Возможности площадки для игры с друзьями. */
@@ -45,6 +47,7 @@ export class LobbyScene {
   private readonly btnCreate: Button;
   private readonly btnJoin: Button;
   private readonly btnProfile: Button;
+  private readonly btnFriend: Button;
   private readonly btnBack: Button;
   private readonly btnInvite: Button;
   private readonly social: PlatformSocial | undefined;
@@ -128,6 +131,16 @@ export class LobbyScene {
       fontSize: 17,
       onTap: () => void this.showProfile(),
     });
+    this.btnFriend = new Button({
+      caption: 'С другом по кодам',
+      sfx: 'open',
+      width: buttonWidth,
+      height: 48,
+      color: palette().panel,
+      fontSize: 17,
+      onTap: () => this.callbacks.onFriend?.(),
+    });
+    this.btnFriend.visible = this.callbacks.onFriend !== undefined;
     this.btnBack = new Button({
       caption: 'Назад',
       sfx: 'back',
@@ -156,6 +169,7 @@ export class LobbyScene {
       this.btnCreate,
       this.btnJoin,
       this.btnProfile,
+      this.btnFriend,
       this.btnBack,
     );
 
@@ -193,9 +207,10 @@ export class LobbyScene {
     this.btnCreate.setWidth(buttonWidth);
     this.btnJoin.setWidth(buttonWidth);
     this.btnProfile.setWidth(buttonWidth);
+    this.btnFriend.setWidth(buttonWidth);
     this.btnBack.setWidth(buttonWidth);
     this.statusText.style.wordWrapWidth = Math.max(240, width - 60);
-    const totalH = 54 + 48 + 48 + 48 + 44 + 12 * 4;
+    const totalH = 54 + 48 + 48 + 48 + 48 + 44 + 12 * 5;
     let y = insets.top + Math.max(24, Math.floor((height - insets.top - insets.bottom - totalH - 140) / 2));
     this.title.position.set(width / 2, y + 22);
     y += 64;
@@ -206,6 +221,8 @@ export class LobbyScene {
     this.btnJoin.position.set((width - buttonWidth) / 2, y);
     y += 48 + 12;
     this.btnProfile.position.set((width - buttonWidth) / 2, y);
+    y += 48 + 12;
+    this.btnFriend.position.set((width - buttonWidth) / 2, y);
     y += 48 + 12;
     this.btnBack.position.set((width - buttonWidth) / 2, y);
     y += 44 + 18;

@@ -2,7 +2,7 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
-import type { NetClient } from '../net/NetClient';
+import type { GameNet } from '../net/GameNet';
 import type { RoomState, ServerMessage } from '../net/protocol';
 import { BoardView } from './BoardView';
 import { Button } from './Button';
@@ -66,7 +66,7 @@ class StateBoard implements BoardReader {
 export class OnlineGameScene {
   readonly view = new Container();
   private readonly app: Application;
-  private readonly net: NetClient;
+  private readonly net: GameNet;
   private readonly callbacks: OnlineGameSceneCallbacks;
   private state: RoomState;
   private readonly board: StateBoard;
@@ -104,7 +104,7 @@ export class OnlineGameScene {
 
   constructor(
     app: Application,
-    net: NetClient,
+    net: GameNet,
     initialState: RoomState,
     callbacks: OnlineGameSceneCallbacks,
   ) {
