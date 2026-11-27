@@ -1,3 +1,4 @@
+import { LIP as TOKEN_LIP, RADIUS as TOKEN_RADIUS } from '../design/tokens';
 import { Container, Graphics, Text, Ticker } from 'pixi.js';
 import { drawSlab } from './Slab';
 import { stepToward } from './hoverStep';
@@ -25,8 +26,8 @@ export interface ButtonOptions {
 }
 
 /** Толщина «нижней грани» кнопки (объём). */
-const LIP = 3;
-const RADIUS = 7;
+const LIP = TOKEN_LIP.btn;
+const RADIUS = TOKEN_RADIUS.btn;
 
 /**
  * Кнопка с объёмом: верхняя грань + тёмная нижняя кромка + блик.
