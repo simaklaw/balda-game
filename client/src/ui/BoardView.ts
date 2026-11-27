@@ -87,6 +87,13 @@ export class BoardView extends Container {
     const paper = total - inset * 2;
     grid.rect(inset, inset, paper, paper).fill(linearGradient(true, [[0, P.sheet], [1, P.sheetShade]]));
     grid.rect(inset + 0.5, inset + 0.5, paper - 1, paper - 1).stroke({ width: 1, color: P.cellEmpty, alpha: 0.35 });
+    // Лист «утоплен» в рамку: мягкая внутренняя тень по краям, сверху сильнее.
+    for (let k = 0; k < 5; k++) {
+      grid
+        .rect(inset + k, inset + k, paper - k * 2, paper - k * 2)
+        .stroke({ width: 1, color: 0x000000, alpha: 0.2 * (1 - k / 5) });
+    }
+    grid.rect(inset, inset, paper, 2).fill({ color: 0x000000, alpha: 0.12 });
     // Линии клетки по границам ячеек и реперный крест в центре каждой.
     for (let i = 1; i < this.boardSize; i++) {
       const p = i * this.cellSize;
