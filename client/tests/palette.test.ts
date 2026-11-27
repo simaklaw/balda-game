@@ -19,7 +19,13 @@ describe.each([
   it('поверхности различимы по яркости', () => {
     expect(Math.abs(luminance(P.panel) - luminance(P.bg))).toBeGreaterThanOrEqual(0.02);
     expect(Math.abs(luminance(P.frame) - luminance(P.panel))).toBeGreaterThanOrEqual(0.02);
-    expect(Math.abs(luminance(P.panel) - luminance(P.cellEmpty))).toBeGreaterThanOrEqual(0.015);
+  });
+  it('лист светлый в обеих темах, линии клетки видны, буква читается на бумаге', () => {
+    expect(luminance(P.sheet)).toBeGreaterThan(0.8);
+    expect(luminance(P.sheetShade)).toBeGreaterThan(0.7);
+    expect(contrastRatio(P.sheetLine, P.sheet)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(P.letterText, P.sheet)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(P.tileEdge, P.sheet)).toBeGreaterThanOrEqual(3);
   });
   it('текст и нетекстовые элементы выше порогов', () => {
     expect(contrastRatio(P.text, P.panel)).toBeGreaterThanOrEqual(4.5);
