@@ -83,7 +83,8 @@ export class BoardView extends Container {
     softShadow(grid, 0, 4, total, total, 5);
     softShadow(grid, 0, 8, total, total, 5);
     grid.roundRect(0, 0, total, total, 5).fill({ color: P.frame });
-    grid.roundRect(0.5, 0.5, total - 1, total - 1, 5).stroke({ width: 1, color: P.frameEdge, alpha: 0.9 });
+    const night = themeKind() === 'dark';
+    grid.roundRect(0.5, 0.5, total - 1, total - 1, 5).stroke({ width: 1, color: night ? P.panelBorder : P.frameEdge, alpha: night ? 0.7 : 0.9 });
     const paper = total - inset * 2;
     grid.rect(inset, inset, paper, paper).fill(linearGradient(true, [[0, P.sheet], [1, P.sheetShade]]));
     grid.rect(inset + 0.5, inset + 0.5, paper - 1, paper - 1).stroke({ width: 1, color: P.cellEmpty, alpha: 0.35 });
@@ -269,7 +270,7 @@ export class BoardView extends Container {
       o.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: P.cellNew });
     }
     // Путь: графитовая плита с светлой буквой (контраст ≥ 4.5 в обеих темах).
-    const pathFill = themeKind() === 'dark' ? P.panelBorder : shade(P.gold, -0.12);
+    const pathFill = themeKind() === 'dark' ? 0x6d747c : shade(P.gold, -0.12);
     for (const c of highlight.path) {
       if (this.isNewCell(highlight, c.row, c.col)) continue;
       const { x, y } = this.cellOrigin(c.row, c.col);
