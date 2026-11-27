@@ -175,8 +175,17 @@ export function contrastRatio(a: number, b: number): number {
 
 const INK = 0x1a1509;
 const IVORY = 0xf6efdc;
+/** Светлая подпись для средних заливок (жжёный апельсин): ярче слоновой кости, 4.87:1 на #B85410. */
+const PAPER = 0xfff8f0;
 
-/** Цвет подписи на заливке: тот из двух (чернила/слоновая кость), у кого контраст выше. */
+/**
+ * Цвет подписи на заливке: чернила или слоновая кость — у кого контраст выше;
+ * если и он ниже 4.5:1 (средние тона), берётся ярко-светлая подпись.
+ */
 export function textColorOn(fill: number): number {
-  return contrastRatio(INK, fill) >= contrastRatio(IVORY, fill) ? INK : IVORY;
+  const ink = contrastRatio(INK, fill);
+  const ivory = contrastRatio(IVORY, fill);
+  const best = Math.max(ink, ivory);
+  if (best < 4.5 && contrastRatio(PAPER, fill) > best) return PAPER;
+  return ink >= ivory ? INK : IVORY;
 }

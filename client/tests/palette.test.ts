@@ -53,6 +53,6 @@ describe('акцент апельсин', () => {
   });
   it('ночью подпись чернильная (белая на ярком апельсине — 2.6:1), днём светлая', () => {
     expect(textColorOn(DARK.accent)).toBe(0x1a1509);
-    expect(textColorOn(LIGHT.accent)).toBe(0xf6efdc);
+    expect(textColorOn(LIGHT.accent)).toBe(0xfff8f0);
   });
 });
