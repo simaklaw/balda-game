@@ -58,8 +58,9 @@ describe('партия с другом у хоста', () => {
     expect(guestState?.type === 'state' && guestState.state.currentPlayer).toBe(1);
     expect(hostState?.type === 'state' && hostState.state.currentPlayer).toBe(1);
     g.onGuestRaw(JSON.stringify({ type: 'pass' }));
-    const back = [...toHost].reverse().find((m) => m.type === 'state');
-    expect(back?.type === 'state' && back.state.currentPlayer).toBe(0);
+    // Два пропуска подряд — партия окончена по правилам, итог видят оба.
+    expect(toHost.some((m) => m.type === 'game-over')).toBe(true);
+    expect(toGuest.some((m) => m.type === 'game-over')).toBe(true);
     g.dispose();
   });
 
