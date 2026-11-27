@@ -16,6 +16,9 @@ export interface GameLayoutInput {
   controlCount: number;
 }
 
+/** Раскладка ветки до добавления центральной колонки. */
+type BranchLayout = Omit<GameLayout, 'columnX' | 'columnW'>;
+
 export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'desktop';
 
 export interface GameLayout {
@@ -221,7 +224,7 @@ function layoutPortrait(
   input: GameLayoutInput,
   keyboardHeight: number,
   controlCount: number,
-): GameLayout {
+): BranchLayout {
   const { width, height, boardSize, insets } = input;
   const reservedTop = HUD_RESERVED + insets.top;
   const reservedBottom = keyboardHeight + CONTROL_BLOCK + KEYBOARD_GAP + insets.bottom;
@@ -293,7 +296,7 @@ function layoutPortrait(
   };
 }
 
-function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
+function layoutLandscapeWide(input: GameLayoutInput): BranchLayout {
   const { width, height, boardSize, insets, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const innerH = height - insets.top - insets.bottom;
@@ -362,7 +365,7 @@ function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
   };
 }
 
-function layoutLandscapeCompact(input: GameLayoutInput): GameLayout {
+function layoutLandscapeCompact(input: GameLayoutInput): BranchLayout {
   const { width, height, boardSize, insets, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const kbdH = 2 * KEY_H_COMPACT + KEY_GAP_COMPACT;
