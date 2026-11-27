@@ -2,7 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade, themeKind } from '../theme';
 import { RedrawGate, boardSignature, renderStats } from './redrawGate';
-import { drawSlab } from './Slab';
+import { drawSlab, softShadow } from './Slab';
 import { tileMetrics } from './tileMetrics';
 
 export interface BoardHighlight {
@@ -78,8 +78,8 @@ export class BoardView extends Container {
     const total = this.totalSize();
     const P = palette();
     // Наборная касса: стальная рама, чёрное дно, прямоугольные гнёзда под литеры.
-    grid.rect(0, 10, total, total).fill({ color: 0x000000, alpha: 0.3 });
-    grid.rect(0, 5, total, total).fill({ color: 0x000000, alpha: 0.25 });
+    softShadow(grid, 0, 4, total, total, 5);
+    softShadow(grid, 0, 8, total, total, 5);
     grid.roundRect(0, 0, total, total, 5).fill({ color: P.frame });
     grid.roundRect(0.5, 0.5, total - 1, total - 1, 5).stroke({ width: 1, color: P.frameEdge, alpha: 0.9 });
     grid.rect(3, 3, total - 6, total - 6).fill({ color: P.cellEmpty });

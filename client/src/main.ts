@@ -1,6 +1,7 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { loadDawg } from './dict/dictionary';
 import { PLAYED_KEY, firstGameSelection, menuNote } from './game/firstRun';
+import { markShotReady, readShot, rng } from './shots';
 import { renderStats } from './ui/redrawGate';
 import { createAdapter, fetchProfile, shouldShowInterstitial } from './platform';
 import { parseLaunchRoom } from './platform/social';
@@ -53,6 +54,8 @@ async function loadFonts(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  const shot = readShot();
+  if (shot !== null) Math.random = rng(shot.seed); // сравнимая съёмка: всё случайное детерминировано
   if (new URLSearchParams(window.location.search).get('perf') === '1') {
     // Замер: сколько раз за секунду перерисовывались фишки и путь.
     let last = { tileRedraws: 0, pathRedraws: 0 };
@@ -67,7 +70,7 @@ async function bootstrap(): Promise<void> {
   await fontsReady;
 
   try {
-    const saved = await adapter.storage.get('balda.theme');
+    const saved = shot !== null ? (shot.theme === 'day' ? 'light' : 'dark') : await adapter.storage.get('balda.theme');
     setTheme(saved === 'light' ? 'light' : 'dark');
   } catch {
     setTheme('dark');
@@ -243,7 +246,7 @@ async function bootstrap(): Promise<void> {
   // Первая партия — 3×3 и лёгкий бот; после неё один раз предлагаем 5×5.
   let firstRun = true;
   try {
-    firstRun = (await adapter.storage.get(PLAYED_KEY)) === null;
+    firstRun = shot === null && (await adapter.storage.get(PLAYED_KEY)) === null;
   } catch {
     firstRun = false;
   }
@@ -365,7 +368,12 @@ async function bootstrap(): Promise<void> {
       );
     })();
   };
-  if (launchRoom !== null) showLobby();
+  if (shot !== null && shot.screen === 'game') {
+    startGame({ dawg, difficulty: 'easy', boardSize: 5, timeControl: 'classic', playerName: 'Игрок', playerAvatar: null, shot });
+  } else if (shot !== null) {
+    showMenu();
+    markShotReady();
+  } else if (launchRoom !== null) showLobby();
   else showMenu();
 
   // Сообщаем платформе, что игра полностью загрузилась (требование Яндекс Игр).

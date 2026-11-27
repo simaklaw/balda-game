@@ -354,7 +354,6 @@ export class MenuScene {
     this.btnPlay = new Button({
       caption: 'Играть',
       sfx: 'play',
-      shimmer: true,
       icon: 'play',
       width: 220,
       height: 56,

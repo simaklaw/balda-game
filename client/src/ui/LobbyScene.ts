@@ -96,7 +96,6 @@ export class LobbyScene {
     this.btnQuick = new Button({
       caption: 'Быстрая игра',
       sfx: 'play',
-      shimmer: true,
       width: buttonWidth,
       height: 54,
       fontSize: 20,
