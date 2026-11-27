@@ -261,10 +261,12 @@ export class BoardView extends Container {
       o.roundRect(x, y, size, size - lip, radius).fill({ color: P.cell });
       o.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: P.cellNew });
     }
+    // Путь: графитовая плита с светлой буквой (контраст ≥ 4.5 в обеих темах).
+    const pathFill = themeKind() === 'dark' ? P.panelBorder : shade(P.gold, -0.12);
     for (const c of highlight.path) {
       if (this.isNewCell(highlight, c.row, c.col)) continue;
       const { x, y } = this.cellOrigin(c.row, c.col);
-      o.roundRect(x, y, size, size - lip, radius).fill({ color: shade(P.gold, -0.12) });
+      o.roundRect(x, y, size, size - lip, radius).fill({ color: pathFill });
       o.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: P.cell, alpha: 0.5 });
     }
     const ai = highlight.aiCell;
