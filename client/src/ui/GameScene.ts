@@ -31,6 +31,8 @@ export interface GameSceneOptions {
   difficulty: Difficulty;
   boardSize: 3 | 5 | 7;
   timeControl: TimeControlKind;
+  /** Ставка стола (фишки); 0 или не задана — свободная игра. */
+  stake?: number;
   /** Имя и аватар игрока из профиля площадки (необязательно). */
   playerName?: string;
   playerAvatar?: Texture | null;
@@ -42,7 +44,8 @@ export interface GameSceneCallbacks {
   onMenu: () => void;
   onRestart: (options: GameSceneOptions) => void;
   /** Партия завершена; аргумент — очки игрока (для локального рейтинга). */
-  onGameOver?: (score: number) => void;
+  /** Результат: победитель определяет исход. Возвращает строку для итога (например, «+500 фишек») или null. */
+  onGameOver?: (score: number, outcome: 'win' | 'draw' | 'loss') => string | null;
 }
 
 const ERROR_TEXT: Record<MoveErrorCode, string> = {
@@ -109,6 +112,7 @@ export class GameScene {
   private dragActive = false;
   private dragMoved = false;
   private gameOverShown = false;
+  private resultNote: string | null = null;
   private historyOpen = false;
   private boardX = 0;
   private boardCellSize = 0;
@@ -798,7 +802,8 @@ export class GameScene {
     }
     this.timer.stop();
     // Результат фиксируется один раз, до показа оверлея (для локального рейтинга).
-    this.callbacks.onGameOver?.(this.controller.game.players[0]!.score);
+    const winner = this.controller.game.winner;
+    this.resultNote = this.callbacks.onGameOver?.(this.controller.game.players[0]!.score, winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw') ?? null;
     this.buildGameOverOverlay();
   }
 
@@ -848,9 +853,10 @@ export class GameScene {
     scoreText.anchor.set(0.5);
     scoreText.position.set(width / 2, panelY + 104);
     overlay.addChild(scoreText);
-    if (over.reason !== '') {
+    const subline = [over.reason, this.resultNote ?? ''].filter((s) => s !== '').join(' · ');
+    if (subline !== '') {
       const reason = new Text({
-        text: over.reason,
+        text: subline,
         style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
       });
       reason.anchor.set(0.5);

@@ -20,6 +20,7 @@ export interface MenuSceneCallbacks {
   onStart: (selection: MenuSelection) => void;
   onThemeChange: () => void;
   onOnline: () => void;
+  onTables: () => void;
 }
 
 const DIFFICULTIES: readonly { id: Difficulty; caption: string }[] = [
@@ -115,6 +116,7 @@ export class MenuScene {
   private readonly btnLeaderboard: Button;
   private readonly btnRules: Button;
   private readonly btnOnline: Button;
+  private readonly btnTables: Button;
   private readonly btnPlay: Button;
   private readonly magnet = {
     bx: spring(0, 170, 13),
@@ -350,6 +352,20 @@ export class MenuScene {
       },
     });
     this.view.addChild(this.btnOnline);
+
+    this.btnTables = new Button({
+      caption: 'Столы',
+      sfx: 'open',
+      icon: 'trophy',
+      width: 220,
+      height: 44,
+      color: palette().panel,
+      fontSize: 16,
+      onTap: () => {
+        setTimeout(() => this.callbacks.onTables(), 0);
+      },
+    });
+    this.view.addChild(this.btnTables);
 
     this.btnPlay = new Button({
       caption: 'Играть',
@@ -587,6 +603,7 @@ export class MenuScene {
     this.btnRules.setHeight(rulesH);
     this.btnLeaderboard.setHeight(leaderboardH);
     this.btnOnline.setHeight(onlineH);
+    this.btnTables.setHeight(onlineH);
     this.btnPlay.setHeight(playH);
 
     const totalH =
@@ -599,6 +616,8 @@ export class MenuScene {
       rulesH +
       10 +
       leaderboardH +
+      10 +
+      onlineH +
       10 +
       onlineH +
       12 +
@@ -643,6 +662,9 @@ export class MenuScene {
     y += leaderboardH + 10;
     this.btnOnline.setWidth(220);
     this.btnOnline.position.set((width - 220) / 2, y);
+    y += onlineH + 10;
+    this.btnTables.setWidth(220);
+    this.btnTables.position.set((width - 220) / 2, y);
     y += onlineH + 12;
     this.btnPlay.setWidth(220);
     this.btnPlay.position.set((width - 220) / 2, y);
@@ -690,9 +712,9 @@ export class MenuScene {
 
     const btnH = Math.max(32, Math.min(42, Math.floor(availH * 0.11)));
     const playH = Math.max(40, Math.min(54, Math.floor(availH * 0.14)));
-    for (const b of [this.btnTheme, this.btnSound, this.btnRules, this.btnLeaderboard, this.btnOnline]) b.setHeight(btnH);
+    for (const b of [this.btnTheme, this.btnSound, this.btnRules, this.btnLeaderboard, this.btnOnline, this.btnTables]) b.setHeight(btnH);
     this.btnPlay.setHeight(playH);
-    const rightH = btnH * 4 + playH + gap * 3 + 14;
+    const rightH = btnH * 5 + playH + gap * 4 + 14;
     let ry = insets.top + Math.max(8, Math.floor((availH - rightH) / 2));
     const half = Math.floor((colW - gap) / 2);
     this.btnTheme.setWidth(half);
@@ -700,7 +722,7 @@ export class MenuScene {
     this.btnTheme.position.set(Math.round(rightCx - colW / 2), ry);
     this.btnSound.position.set(Math.round(rightCx - colW / 2) + half + gap, ry);
     ry += btnH + gap;
-    for (const b of [this.btnRules, this.btnLeaderboard, this.btnOnline]) {
+    for (const b of [this.btnRules, this.btnLeaderboard, this.btnOnline, this.btnTables]) {
       b.setWidth(colW);
       b.position.set(Math.round(rightCx - colW / 2), ry);
       ry += btnH + gap;

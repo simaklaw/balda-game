@@ -16,9 +16,15 @@ import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock } from './audio/Sound';
 import { GameScene } from './ui/GameScene';
 import type { GameSceneOptions } from './ui/GameScene';
+import { enterTable, settle } from './economy/econ';
+import type { Outcome, Session, Wallet } from './economy/econ';
+import { fmt } from './economy/tables';
+import type { Table } from './economy/tables';
+import { WALLET_KEY, parseWallet, serializeWallet } from './economy/walletStore';
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
 import { OnlineGameScene } from './ui/OnlineGameScene';
+import { TablesScene } from './ui/TablesScene';
 
 interface Scene {
   view: Container;
@@ -252,14 +258,58 @@ async function bootstrap(): Promise<void> {
   }
   let justFinishedFirst = false;
 
+  // Кошелёк: фишки хранятся в хранилище платформы; повреждённые данные → стартовый кошелёк.
+  let wallet: Wallet = parseWallet(null);
+  try {
+    wallet = parseWallet(await adapter.storage.get(WALLET_KEY));
+  } catch {
+    /* без хранилища играем со стартовым кошельком */
+  }
+  let session: Session | null = null;
+  const saveWallet = (): void => {
+    void adapter.storage.set(WALLET_KEY, serializeWallet(wallet)).catch(() => undefined);
+  };
+
+  /** Итог ставки: начисление ровно один раз; строка для окна итога. */
+  const settleGame = (outcome: Outcome): string | null => {
+    if (session === null || session.stake === 0) return null;
+    const stake = session.stake;
+    const r = settle(wallet, session, outcome);
+    if (!r.ok) return null;
+    wallet = r.wallet;
+    session = r.session;
+    saveWallet();
+    return outcome === 'win' ? '+' + fmt(stake * 2) + ' фишек' : outcome === 'draw' ? 'ставка возвращена' : '−' + fmt(stake) + ' фишек';
+  };
+
   const startGame = (options: GameSceneOptions): void => {
     setScene(
       new GameScene(app, options, {
         onMenu: () => void afterGameOver(showMenu),
-        onRestart: (nextOptions) => void afterGameOver(() => startGame(nextOptions)),
-        onGameOver: (score) => saveResult(options, score),
+        onRestart: (nextOptions) => void afterGameOver(() => restartGame(nextOptions)),
+        onGameOver: (score, outcome) => {
+          saveResult(options, score);
+          return settleGame(outcome);
+        },
       }),
     );
+  };
+
+  /** Вход за стол: ставка списывается один раз; без средств партия не начинается. */
+  const playAtStake = (options: GameSceneOptions): boolean => {
+    const stake = options.stake ?? 0;
+    const entered = enterTable(wallet, stake);
+    if (!entered.ok) return false;
+    wallet = entered.wallet;
+    session = entered.session;
+    saveWallet();
+    startGame(options);
+    return true;
+  };
+
+  /** «Ещё раз»: ставка списывается заново и проверяется достаточность. */
+  const restartGame = (options: GameSceneOptions): void => {
+    if (!playAtStake(options)) showTables();
   };
 
   // Профиль площадки: имя сразу, аватар догружается и подхватывается следующей партией.
@@ -311,6 +361,26 @@ async function bootstrap(): Promise<void> {
     );
   };
 
+  const showTables = (): void => {
+    setScene(
+      new TablesScene(app, wallet.coins, {
+        onBack: showMenu,
+        onPlay: (table: Table) => {
+          const ok = playAtStake({
+            dawg,
+            difficulty: table.difficulty,
+            boardSize: table.boardSize,
+            timeControl: 'classic',
+            stake: table.stake,
+            playerName,
+            playerAvatar,
+          });
+          if (!ok) showTables();
+        },
+      }),
+    );
+  };
+
   const showMenu = (): void => {
     void (async () => {
       let leaderboard: LeaderboardEntry[] = [];
@@ -342,6 +412,7 @@ async function bootstrap(): Promise<void> {
           {
             onStart: (chosen) => {
               const selection = firstGameSelection(chosen, firstRun);
+              session = null; // свободная игра: без ставки
               startGame({
                 dawg,
                 difficulty: selection.difficulty,
@@ -360,6 +431,7 @@ async function bootstrap(): Promise<void> {
               showMenu();
             },
             onOnline: showLobby,
+            onTables: showTables,
           },
           leaderboard,
           nativeTop,
@@ -371,7 +443,8 @@ async function bootstrap(): Promise<void> {
   if (shot !== null && shot.screen === 'game') {
     startGame({ dawg, difficulty: 'easy', boardSize: 5, timeControl: 'classic', playerName: 'Игрок', playerAvatar: null, shot });
   } else if (shot !== null) {
-    showMenu();
+    if (shot.screen === 'tables') showTables();
+    else showMenu();
     markShotReady();
   } else if (launchRoom !== null) showLobby();
   else showMenu();

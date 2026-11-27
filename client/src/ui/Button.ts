@@ -78,6 +78,7 @@ export class Button extends Container {
         fontFamily: UI_FONT,
         fontSize: options.fontSize ?? Math.max(14, Math.floor(options.height * 0.42)),
         fontWeight: '600',
+        align: 'center',
         fill: options.textColor ?? Button.textOn(options.color ?? palette().accent),
       },
     });

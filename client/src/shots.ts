@@ -4,7 +4,7 @@
  */
 export interface ShotSpec {
   theme: 'night' | 'day';
-  screen: 'menu' | 'game';
+  screen: 'menu' | 'game' | 'tables';
   state: 'idle' | 'cell' | 'word' | 'over';
   seed: number;
 }
@@ -29,7 +29,7 @@ export function parseShot(search: string): ShotSpec | null {
   const seed = Number(p.get('seed') ?? 20260101);
   return {
     theme: p.get('theme') === 'day' ? 'day' : 'night',
-    screen: p.get('screen') === 'menu' ? 'menu' : 'game',
+    screen: p.get('screen') === 'menu' ? 'menu' : p.get('screen') === 'tables' ? 'tables' : 'game',
     state,
     seed: Number.isFinite(seed) ? seed : 20260101,
   };
