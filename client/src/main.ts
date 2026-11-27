@@ -326,6 +326,14 @@ async function bootstrap(): Promise<void> {
       new GameScene(app, options, {
         economy,
         onMenu: () => void afterGameOver(showMenu),
+        resignNote: () => (session !== null && !session.settled ? `Ставка ${session.stake} ф. не вернётся.` : ''),
+        onResign: (score, words) => {
+          saveResult(options, score);
+          progress = applyGame(progress, { outcome: 'loss', difficulty: options.difficulty, score, words }, today());
+          saveProgress();
+          settleGame('loss');
+          showMenu();
+        },
         onRestart: (nextOptions) => void afterGameOver(() => restartGame(nextOptions)),
         onGameOver: (score, outcome, words) => {
           saveResult(options, score);
