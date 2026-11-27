@@ -59,6 +59,10 @@ export const TIME_OFFER_SECONDS: readonly number[] = [10, 20, 30];
 export interface GameSceneCallbacks {
   economy?: GameEconomy;
   onMenu: () => void;
+  /** Игрок сдался посреди партии: засчитывается поражение, сцена закрывается. */
+  onResign?: (score: number, words: string[]) => void;
+  /** Подпись о цене сдачи в окне подтверждения (например, «Ставка 100 ф. не вернётся»). */
+  resignNote?: () => string;
   onRestart: (options: GameSceneOptions) => void;
   /** Партия завершена; аргумент — очки игрока (для локального рейтинга). */
   /** Результат: победитель определяет исход. Возвращает строку для итога (например, «+500 фишек») или null. */
@@ -846,10 +850,21 @@ export class GameScene {
       tapHint.position.set(width / 2, panelY + panelHeight - 78);
       overlay.addChild(tapHint);
     }
+    const half = (panelWidth - 30 - 10) / 2;
+    const btnResign = new Button({
+      caption: 'Сдаться',
+      sfx: 'open',
+      width: half,
+      height: 46,
+      color: palette().panel,
+      onTap: () => this.confirmResign(overlay),
+    });
+    btnResign.position.set(panelX + 15 + half + 10, panelY + panelHeight - 60);
+    overlay.addChild(btnResign);
     const btnClose = new Button({
       caption: 'Закрыть',
       sfx: 'back',
-      width: panelWidth - 30,
+      width: half,
       height: 46,
       color: palette().panel,
       onTap: () => {
@@ -863,6 +878,58 @@ export class GameScene {
     btnClose.position.set(panelX + 15, panelY + panelHeight - 60);
     overlay.addChild(btnClose);
     this.view.addChild(overlay);
+  }
+
+  /** Окно «Сдаться?»: поверх истории; «Продолжить» возвращает к ней. */
+  private confirmResign(history: Container): void {
+    const width = this.app.screen.width;
+    const height = this.app.screen.height;
+    const box = new Container();
+    box.eventMode = 'static';
+    box.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.6 }));
+    const pw = Math.min(width - 40, 320);
+    const px = (width - pw) / 2;
+    const py = height / 2 - 100;
+    box.addChild(new Graphics().roundRect(px, py, pw, 200, 14).fill(palette().panel).stroke({ width: 1, color: palette().frameEdge }));
+    const title = new Text({ text: 'Сдаться?', style: { fontFamily: UI_FONT, fontSize: 22, fontWeight: '700', fill: palette().text } });
+    title.anchor.set(0.5);
+    title.position.set(width / 2, py + 34);
+    const note = new Text({
+      text: 'Партия будет засчитана как поражение.' + ((this.callbacks.resignNote?.() ?? '') === '' ? '' : '\n' + this.callbacks.resignNote!()),
+      style: { fontFamily: UI_FONT, fontSize: 14, fill: palette().textDim, align: 'center', wordWrap: true, wordWrapWidth: pw - 32 },
+    });
+    note.anchor.set(0.5, 0);
+    note.position.set(width / 2, py + 62);
+    box.addChild(title, note);
+    const bw = (pw - 30 - 10) / 2;
+    const keep = new Button({
+      caption: 'Продолжить',
+      sfx: 'back',
+      width: bw,
+      height: 46,
+      fontSize: 15,
+      onTap: () => {
+        history.removeChild(box);
+        box.destroy({ children: true });
+      },
+    });
+    keep.position.set(px + 15, py + 138);
+    const yes = new Button({
+      caption: 'Сдаться',
+      sfx: 'confirm',
+      width: bw,
+      height: 46,
+      fontSize: 15,
+      color: palette().panel,
+      onTap: () => {
+        const words = this.controller.game.history.filter((h) => h.player === 0 && h.word !== '').map((h) => h.word);
+        const score = this.controller.game.players[0]!.score;
+        setTimeout(() => this.callbacks.onResign?.(score, words), 0);
+      },
+    });
+    yes.position.set(px + 15 + bw + 10, py + 138);
+    box.addChild(keep, yes);
+    history.addChild(box);
   }
 
   /** Толкование слова из Викисловаря (по нажатию на ход в истории). */
