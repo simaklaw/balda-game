@@ -1,12 +1,12 @@
 // Съёмка экранов: ночь/день × меню/партия × 2 вьюпорта (режим ?shots=1 есть только в dev).
-// Запуск: npm run dev -w client; node scripts/shoot.mjs [outDir]
+// Запуск: NODE_ENV=development vite build + статический сервер на :8080; node scripts/shoot.mjs [outDir]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const out = process.argv[2] ?? 'shots';
 mkdirSync(out, { recursive: true });
 const quick = process.env.SHOT_QUICK === '1';
-const base = process.env.SHOT_URL ?? 'http://localhost:5173'; // dev-сервер: в production режим съёмки вырезан
+const base = process.env.SHOT_URL ?? 'http://localhost:8080'; // сборка с NODE_ENV=development: в production режим съёмки вырезан
 const scenes = [
   ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],
   ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],

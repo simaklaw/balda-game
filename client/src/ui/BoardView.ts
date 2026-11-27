@@ -2,6 +2,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade, themeKind } from '../theme';
 import { RedrawGate, boardSignature, renderStats } from './redrawGate';
+import { linearGradient } from './gradients';
 import { drawSlab, softShadow } from './Slab';
 import { tileMetrics } from './tileMetrics';
 
@@ -77,25 +78,27 @@ export class BoardView extends Container {
     const grid = new Graphics();
     const total = this.totalSize();
     const P = palette();
-    // Наборная касса: стальная рама, чёрное дно, прямоугольные гнёзда под литеры.
+    // Лист бумаги в клетку в рамке. Бумага светлая в обеих темах, гнёзд нет.
+    const inset = 3;
     softShadow(grid, 0, 4, total, total, 5);
     softShadow(grid, 0, 8, total, total, 5);
     grid.roundRect(0, 0, total, total, 5).fill({ color: P.frame });
     grid.roundRect(0.5, 0.5, total - 1, total - 1, 5).stroke({ width: 1, color: P.frameEdge, alpha: 0.9 });
-    grid.rect(3, 3, total - 6, total - 6).fill({ color: P.cellEmpty });
-    grid.rect(3.5, 3.5, total - 7, total - 7).stroke({ width: 1, color: 0x000000, alpha: 0.6 });
-    // Уголки и винты убраны: на DPR 1 они меньше пикселя и не несут информации.
-    const { slot, radius: slotRadius } = tileMetrics(this.cellSize);
+    const paper = total - inset * 2;
+    grid.rect(inset, inset, paper, paper).fill(linearGradient(true, [[0, P.sheet], [1, P.sheetShade]]));
+    grid.rect(inset + 0.5, inset + 0.5, paper - 1, paper - 1).stroke({ width: 1, color: P.cellEmpty, alpha: 0.35 });
+    // Линии клетки по границам ячеек и реперный крест в центре каждой.
+    for (let i = 1; i < this.boardSize; i++) {
+      const p = i * this.cellSize;
+      grid.rect(inset, p - 0.5, paper, 1).fill({ color: P.sheetLine, alpha: 0.24 });
+      grid.rect(p - 0.5, inset, 1, paper).fill({ color: P.sheetLine, alpha: 0.24 });
+    }
     for (let row = 0; row < this.boardSize; row++) {
       for (let col = 0; col < this.boardSize; col++) {
-        const { x, y } = this.cellOrigin(row, col);
-        drawSlab(grid, { x, y, w: slot, h: slot, lip: 0, radius: slotRadius, face: P.cellEmpty, edge: P.cellEmpty, recessed: true });
-        grid.roundRect(x + 0.5, y + 0.5, slot - 1, slot - 1, slotRadius).stroke({ width: 1, color: P.frameEdge, alpha: 0.22 });
-        // Реперный крест в центре пустого гнезда.
-        const cx = x + slot / 2;
-        const cy = y + slot / 2;
-        grid.rect(cx - 4, cy - 0.5, 8, 1).fill({ color: P.frameEdge, alpha: 0.22 });
-        grid.rect(cx - 0.5, cy - 4, 1, 8).fill({ color: P.frameEdge, alpha: 0.22 });
+        const cx = col * this.cellSize + this.cellSize / 2;
+        const cy = row * this.cellSize + this.cellSize / 2;
+        grid.rect(cx - 4, cy - 0.5, 8, 1).fill({ color: P.sheetLine, alpha: 0.4 });
+        grid.rect(cx - 0.5, cy - 4, 1, 8).fill({ color: P.sheetLine, alpha: 0.4 });
       }
     }
     this.overlay = new Graphics();
@@ -229,7 +232,7 @@ export class BoardView extends Container {
     const g = this.hints;
     g.clear();
     if (!highlight.showPlaceable) return;
-    const gold = palette().gold;
+    const gold = palette().tileEdge; // на светлой бумаге подсказка — нейтральный графит, не золото
     for (let row = 0; row < this.boardSize; row++) {
       for (let col = 0; col < this.boardSize; col++) {
         if (get(row, col) !== '' || this.isNewCell(highlight, row, col) || !this.hasLetteredNeighbor(get, row, col)) continue;
@@ -237,7 +240,7 @@ export class BoardView extends Container {
         const cx = x + size / 2;
         const cy = y + size / 2;
         const arm = Math.max(7, Math.floor(size * 0.15));
-        g.roundRect(x, y, size, size, radius).fill({ color: gold, alpha: 0.07 });
+        g.roundRect(x, y, size, size, radius).fill({ color: gold, alpha: 0.1 });
         g.roundRect(x + 2, y + 2, size - 4, size - 4, Math.max(4, radius - 2)).stroke({ width: 1.5, color: gold, alpha: 0.35 });
         g.rect(cx - arm, cy - 1.5, arm * 2, 3).fill({ color: gold, alpha: 0.75 });
         g.rect(cx - 1.5, cy - arm, 3, arm * 2).fill({ color: gold, alpha: 0.75 });
@@ -258,10 +261,12 @@ export class BoardView extends Container {
       o.roundRect(x, y, size, size - lip, radius).fill({ color: P.cell });
       o.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: P.cellNew });
     }
+    // Путь: графитовая плита с светлой буквой (контраст ≥ 4.5 в обеих темах).
+    const pathFill = themeKind() === 'dark' ? P.panelBorder : shade(P.gold, -0.12);
     for (const c of highlight.path) {
       if (this.isNewCell(highlight, c.row, c.col)) continue;
       const { x, y } = this.cellOrigin(c.row, c.col);
-      o.roundRect(x, y, size, size - lip, radius).fill({ color: shade(P.gold, -0.12) });
+      o.roundRect(x, y, size, size - lip, radius).fill({ color: pathFill });
       o.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: P.cell, alpha: 0.5 });
     }
     const ai = highlight.aiCell;

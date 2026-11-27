@@ -1,0 +1,30 @@
+# Ручная съёмка экранов: git push origin <ветка>:shots-run → кадры коммитятся обратно в shots-run.
+name: shots
+on:
+  push:
+    branches: [shots-run]
+permissions:
+  contents: write
+jobs:
+  shoot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: rm -rf shots
+      - run: npm ci
+      - run: cd client && NODE_ENV=development npx vite build
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          (cd client/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          node scripts/shoot.mjs shots
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email actions@users.noreply.github.com
+          git add -f shots
+          git commit -m "shots" || exit 0
+          git push origin HEAD:shots-run

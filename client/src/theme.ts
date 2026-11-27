@@ -10,6 +10,10 @@ export interface Palette {
   cell: number;
   cellBorder: number;
   cellEmpty: number;
+  /** Лист в клетку: бумага всегда светлая, меняется только освещение комнаты. */
+  sheet: number;
+  sheetShade: number;
+  sheetLine: number;
   cellNew: number;
   cellPath: number;
   text: number;
@@ -58,6 +62,9 @@ export const DARK: Palette = {
   cell: 0xf5f1e7,
   cellBorder: 0xe3ddcf,
   cellEmpty: 0x0b0d10,
+  sheet: 0xf7f3e9,
+  sheetShade: 0xe9e1cf,
+  sheetLine: 0x5a6e8c,
   cellNew: ACCENT.hot,
   cellPath: 0xc8c4bc,
   text: 0xefece5,
@@ -85,6 +92,9 @@ export const LIGHT: Palette = {
   cell: 0xfffbf3,
   cellBorder: 0xe2d8c6,
   cellEmpty: 0xc9bfac,
+  sheet: 0xfffdf6,
+  sheetShade: 0xf2eada,
+  sheetLine: 0x6e82a0,
   cellNew: ACCENT.day,
   cellPath: 0x5f6468,
   text: 0x1b1d20,
