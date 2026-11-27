@@ -2,6 +2,8 @@ import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'p
 import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
 import { defaultConfigFor, findAiMove, pickStartWord } from '@balda/shared';
+import { ActionStrip, STRIP_HEIGHT } from './ActionStrip';
+import type { HintTier } from './ActionStrip';
 import { LocalGameController } from '../game/LocalGameController';
 import { markShotReady } from '../shots';
 import type { ShotSpec } from '../shots';
@@ -40,7 +42,21 @@ export interface GameSceneOptions {
   shot?: ShotSpec;
 }
 
+/** Экономика партии: цены и списание живут в main, сцена только спрашивает. */
+export interface GameEconomy {
+  hintCost: () => number;
+  /** Списать подсказку; false — не хватает фишек. */
+  spendHint: () => boolean;
+  timeCost: (index: number) => number;
+  /** Купить добавку; возвращает секунды (0 — отказ). */
+  spendTime: (index: number) => number;
+}
+
+/** Добавки времени (секунды) по предложениям стола. */
+export const TIME_OFFER_SECONDS: readonly number[] = [10, 20, 30];
+
 export interface GameSceneCallbacks {
+  economy?: GameEconomy;
   onMenu: () => void;
   onRestart: (options: GameSceneOptions) => void;
   /** Партия завершена; аргумент — очки игрока (для локального рейтинга). */
@@ -96,6 +112,7 @@ export class GameScene {
   private readonly btnCancel: Button;
   private readonly btnPass: Button;
   private readonly btnHistory: Button;
+  private readonly strip: ActionStrip;
   private readonly btnOk: Button;
   private readonly keyboard: KeyboardView;
   private controlWidth: number;
@@ -154,6 +171,7 @@ export class GameScene {
       insets,
       keyboardHeight: keyboardMetricsFor(app.screen.width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
+      stripHeight: STRIP_HEIGHT,
     });
     this.boardCellSize = initialLayout.cellSize;
     this.boardView = new BoardView(options.boardSize, initialLayout.cellSize);
@@ -217,6 +235,14 @@ export class GameScene {
     });
     this.view.addChild(this.btnCancel, this.btnPass, this.btnHistory, this.btnOk);
 
+    this.strip = new ActionStrip({
+      timeSeconds: options.timeControl === 'none' ? [] : TIME_OFFER_SECONDS,
+      onHint: (tier) => this.onHint(tier),
+      onTime: (index) => this.onBuyTime(index),
+    });
+    this.view.addChild(this.strip);
+    this.updateStripPrices();
+
     this.keyboard = new KeyboardView(app.screen.width, (letter) => this.onLetter(letter));
     this.keyboard.visible = false;
     this.view.addChild(this.keyboard);
@@ -252,7 +278,11 @@ export class GameScene {
       insets,
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
+      stripHeight: STRIP_HEIGHT,
     });
+    this.strip.visible = layout.stripY >= 0;
+    this.strip.position.set(layout.columnX, Math.max(0, layout.stripY));
+    this.strip.layoutIn(layout.columnW);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
     this.controlWidth = layout.controlWidth;
@@ -571,7 +601,53 @@ export class GameScene {
     }
   }
 
+  private updateStripPrices(): void {
+    const eco = this.callbacks.economy;
+    this.strip.setPrices(eco?.hintCost() ?? 0, TIME_OFFER_SECONDS.map((_, i) => eco?.timeCost(i) ?? 0));
+  }
+
+  /** Подсказка: лучший ход бота сложности «hard»; цена списывается только если ход найден. */
+  private onHint(tier: HintTier): void {
+    if (!this.controller.isHumanTurn || this.aiThinking || this.controller.isFinished) return;
+    this.commit.cancel();
+    const g = this.controller.game;
+    const hint = findAiMove(g.board, g.dawg, g.config, g.usedWords, 'hard', Math.random);
+    if (hint === null) {
+      this.refresh('Подсказок нет — можно пропустить ход');
+      return;
+    }
+    const eco = this.callbacks.economy;
+    if (eco !== undefined && !eco.spendHint()) {
+      this.refresh('Не хватает фишек на подсказку');
+      return;
+    }
+    this.aiCell = { row: hint.cell.row, col: hint.cell.col };
+    this.aiPath = tier === 'word' ? hint.path : [];
+    const text =
+      tier === 'cell'
+        ? 'Подсказка: поставьте букву сюда'
+        : tier === 'letter'
+          ? 'Подсказка: буква «' + hint.letter.toUpperCase() + '»'
+          : 'Подсказка: слово «' + hint.word.toUpperCase() + '»';
+    this.updateStripPrices();
+    this.refresh(text);
+  }
+
+  /** Добавка времени: списание в main; в безлимитном режиме полоса времени скрыта. */
+  private onBuyTime(index: number): void {
+    if (!this.controller.isHumanTurn || this.aiThinking || this.controller.isFinished || !this.timer.enabled) return;
+    const seconds = this.callbacks.economy?.spendTime(index) ?? TIME_OFFER_SECONDS[index] ?? 0;
+    if (seconds <= 0) {
+      this.refresh('Не хватает фишек на время');
+      return;
+    }
+    this.timer.addMs(0, seconds * 1000);
+    this.updateStripPrices();
+    this.updateTimerDisplay();
+  }
+
   private setControlsEnabled(value: boolean): void {
+    this.strip.setEnabled(value && !this.controller.isFinished);
     this.btnCancel.setEnabled(value && this.selection.snapshot.phase !== 'idle');
     this.btnPass.setEnabled(value);
     this.btnHistory.setEnabled(value);
@@ -615,6 +691,7 @@ export class GameScene {
       },
     );
     if (this.controller.isHumanTurn && !this.aiThinking) {
+      this.strip.setEnabled(!this.controller.isFinished);
       this.btnCancel.setEnabled(snap.phase !== 'idle');
       this.btnPass.setEnabled(true);
       this.btnHistory.setEnabled(true);

@@ -94,3 +94,15 @@ describe('TimerModel', () => {
     expect(timer.getRemaining(0)).toBe(120000);
   });
 });
+
+describe('TimerModel.addMs', () => {
+  it('добавляет время игроку и игнорирует неположительные значения', () => {
+    const t = new TimerModel({ kind: 'classic', baseMs: 120000 });
+    t.addMs(0, 10000);
+    expect(t.getRemaining(0)).toBe(130000);
+    expect(t.getRemaining(1)).toBe(120000);
+    t.addMs(0, 0);
+    t.addMs(0, -5);
+    expect(t.getRemaining(0)).toBe(130000);
+  });
+});

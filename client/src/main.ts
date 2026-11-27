@@ -14,9 +14,9 @@ import { setTheme } from './theme';
 import { palette, themeKind, pageBackground } from './theme';
 import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock } from './audio/Sound';
-import { GameScene } from './ui/GameScene';
-import type { GameSceneOptions } from './ui/GameScene';
-import { enterTable, settle } from './economy/econ';
+import { GameScene, TIME_OFFER_SECONDS } from './ui/GameScene';
+import type { GameEconomy, GameSceneOptions } from './ui/GameScene';
+import { ECON, buyTime, enterTable, hintCost, settle, useHint } from './economy/econ';
 import type { Outcome, Session, Wallet } from './economy/econ';
 import { fmt } from './economy/tables';
 import type { Table } from './economy/tables';
@@ -282,9 +282,33 @@ async function bootstrap(): Promise<void> {
     return outcome === 'win' ? '+' + fmt(stake * 2) + ' фишек' : outcome === 'draw' ? 'ставка возвращена' : '−' + fmt(stake) + ' фишек';
   };
 
+  /** Цены и списание подсказок/времени; в свободной игре (без сессии) всё бесплатно. */
+  const economy: GameEconomy = {
+    hintCost: () => (session === null ? 0 : hintCost(session)),
+    spendHint: () => {
+      if (session === null) return true;
+      const r = useHint(wallet, session);
+      if (!r.ok) return false;
+      wallet = r.wallet;
+      session = r.session;
+      saveWallet();
+      return true;
+    },
+    timeCost: (i) => (session === null ? 0 : (ECON.timeOffers[i]?.p ?? 0)),
+    spendTime: (i) => {
+      if (session === null) return TIME_OFFER_SECONDS[i] ?? 0;
+      const r = buyTime(wallet, session, i, true);
+      if (!r.ok) return 0;
+      wallet = r.wallet;
+      saveWallet();
+      return r.seconds;
+    },
+  };
+
   const startGame = (options: GameSceneOptions): void => {
     setScene(
       new GameScene(app, options, {
+        economy,
         onMenu: () => void afterGameOver(showMenu),
         onRestart: (nextOptions) => void afterGameOver(() => restartGame(nextOptions)),
         onGameOver: (score, outcome) => {
