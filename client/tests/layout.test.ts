@@ -81,7 +81,7 @@ describe('computeGameLayout — инварианты',
           expect(layout.keyboardFits).toBe(true);
           expect(layout.keyboardRows).toEqual(kb.rows);
 
-          if (layout.orientation === 'portrait') {
+          if (layout.orientation === 'portrait' || layout.orientation === 'desktop') {
             expect(layout.boardY + boardPx).toBeLessThanOrEqual(layout.keyboardY - KEYBOARD_GAP);
             expect(layout.keyboardY + kb.height).toBeLessThanOrEqual(layout.controlY);
           } else if (layout.orientation === 'landscape-wide') {
@@ -96,6 +96,52 @@ describe('computeGameLayout — инварианты',
       }
     }
   }
+});
+
+describe('десктоп: одна центральная колонка', () => {
+  for (const [w, h] of [[1280, 800], [1366, 768], [1920, 1080], [1100, 600]] as const) {
+    for (const n of [3, 5, 7] as const) {
+      it(`${w}x${h} поле ${n}`, () => {
+        const l = computeGameLayout({
+          width: w, height: h, boardSize: n, insets: NO_INSETS,
+          keyboardHeight: keyboardMetricsFor(w, PORTRAIT_ROWS).height, controlCount: 4,
+        });
+        expect(l.orientation).toBe('desktop');
+        expect(l.columnW).toBeLessThanOrEqual(520);
+        expect(l.columnX * 2 + l.columnW).toBe(w); // колонка строго по центру окна
+        const boardPx = l.cellSize * n;
+        // всё внутри колонки и центрировано в ней
+        expect(l.boardX).toBeGreaterThanOrEqual(l.columnX);
+        expect(l.boardX + boardPx).toBeLessThanOrEqual(l.columnX + l.columnW);
+        expect(Math.abs(l.boardX * 2 + boardPx - w)).toBeLessThanOrEqual(1);
+        expect(l.keyboardX).toBeGreaterThanOrEqual(l.columnX);
+        expect(l.keyboardX + l.keyboard.rowWidth).toBeLessThanOrEqual(l.columnX + l.columnW);
+        const controls = l.controlWidth * 4 + l.controlGap * 3;
+        expect(l.controlX).toBeGreaterThanOrEqual(l.columnX);
+        expect(l.controlX + controls).toBeLessThanOrEqual(l.columnX + l.columnW);
+        expect(l.timerX).toBe(w / 2);
+        if (l.fits) expect(l.cellSize).toBeGreaterThanOrEqual(MIN_CELL);
+      });
+    }
+  }
+
+  it('1280×800 поле 5: лист не меньше 90 px клетка', () => {
+    const l = computeGameLayout({
+      width: 1280, height: 800, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(1280, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(l.cellSize).toBeGreaterThanOrEqual(90);
+  });
+
+  it('планшет 1024×768 остаётся landscape-wide', () => {
+    const l = computeGameLayout({
+      width: 1024, height: 768, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(1024, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(l.orientation).toBe('landscape-wide');
+    expect(l.columnX).toBe(0);
+    expect(l.columnW).toBe(1024);
+  });
 });
 
 describe('computeGameLayout — контрольные значения',

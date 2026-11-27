@@ -234,8 +234,8 @@ export class OnlineGameScene {
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
-    this.hud.layout(width);
-    this.hud.position.set(0, layout.hudY);
+    this.hud.layout(layout.columnW);
+    this.hud.position.set(layout.columnX, layout.hudY);
     this.controlWidth = layout.controlWidth;
     this.btnCancel.setWidth(layout.controlWidth);
     this.btnPass.setWidth(layout.controlWidth);

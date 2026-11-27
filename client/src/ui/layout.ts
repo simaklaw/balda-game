@@ -16,7 +16,10 @@ export interface GameLayoutInput {
   controlCount: number;
 }
 
-export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact';
+/** Раскладка ветки до добавления центральной колонки. */
+type BranchLayout = Omit<GameLayout, 'columnX' | 'columnW'>;
+
+export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'desktop';
 
 export interface GameLayout {
   orientation: LayoutOrientation;
@@ -43,6 +46,9 @@ export interface GameLayout {
   keyboard: KeyboardMetrics;
   /** Ряд клавиатуры влезает в отведённую ширину (и высоту). */
   keyboardFits: boolean;
+  /** Центральная колонка: у всех веток, кроме desktop, это весь экран. */
+  columnX: number;
+  columnW: number;
   fits: boolean;
   unfitReason: 'board-too-tall' | 'board-too-wide' | null;
 }
@@ -164,25 +170,61 @@ function controlWidthFor(available: number, controlCount: number, gap: number): 
   );
 }
 
+/** Окно настольного браузера: поле и всё управление — одна центральная колонка. */
+export const DESKTOP_MIN_W = 1100;
+export const DESKTOP_MIN_H = 600;
+export const DESKTOP_COLUMN_MAX = 520;
+
 export function computeGameLayout(input: GameLayoutInput): GameLayout {
   const { width, height, insets, keyboardHeight, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const innerH = height - insets.top - insets.bottom;
 
-  if (innerW > innerH && innerH >= 340) {
-    return layoutLandscapeWide(input);
+  if (innerW >= DESKTOP_MIN_W && innerH >= DESKTOP_MIN_H) {
+    return layoutDesktop(input);
   }
-  if (innerW > innerH && innerH < 340) {
-    return layoutLandscapeCompact(input);
-  }
-  return layoutPortrait(input, keyboardHeight, controlCount);
+  const base =
+    innerW > innerH && innerH >= 340
+      ? layoutLandscapeWide(input)
+      : innerW > innerH
+        ? layoutLandscapeCompact(input)
+        : layoutPortrait(input, keyboardHeight, controlCount);
+  return { ...base, columnX: 0, columnW: width };
+}
+
+/**
+ * Десктоп: портретный стек в центральной колонке ≤ 520 px по центру окна.
+ * Боковые колонки (слова, задание) — отдельные оформленные объекты, не часть этой раскладки.
+ */
+function layoutDesktop(input: GameLayoutInput): GameLayout {
+  const { width, insets, controlCount } = input;
+  const innerW = width - insets.left - insets.right;
+  const colW = Math.min(DESKTOP_COLUMN_MAX, innerW);
+  const columnX = insets.left + Math.floor((innerW - colW) / 2);
+  const kbHeight = keyboardMetricsFor(colW, PORTRAIT_ROWS).height;
+  const p = layoutPortrait(
+    { ...input, width: colW, insets: { top: insets.top, bottom: insets.bottom, left: 0, right: 0 } },
+    kbHeight,
+    controlCount,
+  );
+  return {
+    ...p,
+    orientation: 'desktop',
+    boardX: p.boardX + columnX,
+    timerX: p.timerX + columnX,
+    wordPreviewX: p.wordPreviewX + columnX,
+    controlX: p.controlX + columnX,
+    keyboardX: p.keyboardX + columnX,
+    columnX,
+    columnW: colW,
+  };
 }
 
 function layoutPortrait(
   input: GameLayoutInput,
   keyboardHeight: number,
   controlCount: number,
-): GameLayout {
+): BranchLayout {
   const { width, height, boardSize, insets } = input;
   const reservedTop = HUD_RESERVED + insets.top;
   const reservedBottom = keyboardHeight + CONTROL_BLOCK + KEYBOARD_GAP + insets.bottom;
@@ -254,7 +296,7 @@ function layoutPortrait(
   };
 }
 
-function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
+function layoutLandscapeWide(input: GameLayoutInput): BranchLayout {
   const { width, height, boardSize, insets, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const innerH = height - insets.top - insets.bottom;
@@ -323,7 +365,7 @@ function layoutLandscapeWide(input: GameLayoutInput): GameLayout {
   };
 }
 
-function layoutLandscapeCompact(input: GameLayoutInput): GameLayout {
+function layoutLandscapeCompact(input: GameLayoutInput): BranchLayout {
   const { width, height, boardSize, insets, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const kbdH = 2 * KEY_H_COMPACT + KEY_GAP_COMPACT;

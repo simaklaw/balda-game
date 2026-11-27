@@ -249,8 +249,8 @@ export class GameScene {
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
-    this.hud.layout(width);
-    this.hud.position.set(0, layout.hudY);
+    this.hud.layout(layout.columnW);
+    this.hud.position.set(layout.columnX, layout.hudY);
     this.controlWidth = layout.controlWidth;
     this.btnCancel.setWidth(layout.controlWidth);
     this.btnPass.setWidth(layout.controlWidth);
@@ -266,7 +266,7 @@ export class GameScene {
     this.wordPreview.position.set(layout.wordPreviewX, layout.wordPreviewY);
     const gap = layout.controlGap;
     const total = layout.controlWidth * 4 + gap * 3;
-    const startX = layout.orientation === 'landscape-wide' ? layout.controlX : Math.floor((width - total) / 2);
+    const startX = layout.orientation === 'landscape-wide' ? layout.controlX : layout.columnX + Math.floor((layout.columnW - total) / 2);
     this.btnCancel.position.set(startX, layout.controlY);
     this.btnPass.position.set(startX + (layout.controlWidth + gap), layout.controlY);
     this.btnHistory.position.set(startX + (layout.controlWidth + gap) * 2, layout.controlY);
