@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const quick = process.env.SHOT_QUICK === '1';
 const base = process.env.SHOT_URL ?? 'http://localhost:8080'; // сборка с NODE_ENV=development: в production режим съёмки вырезан
 const scenes = [
-  ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],
+  ['night', 'menu', 'idle'], ['day', 'menu', 'idle'], ['night', 'tables', 'idle'], ['day', 'tables', 'idle'],
   ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
   ['day', 'game', 'idle'], ['day', 'game', 'cell'], ['day', 'game', 'word'],
 ];

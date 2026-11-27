@@ -443,7 +443,8 @@ async function bootstrap(): Promise<void> {
   if (shot !== null && shot.screen === 'game') {
     startGame({ dawg, difficulty: 'easy', boardSize: 5, timeControl: 'classic', playerName: 'Игрок', playerAvatar: null, shot });
   } else if (shot !== null) {
-    showMenu();
+    if (shot.screen === 'tables') showTables();
+    else showMenu();
     markShotReady();
   } else if (launchRoom !== null) showLobby();
   else showMenu();
