@@ -12,7 +12,7 @@ const TIERS: readonly { id: HintTier; label: string }[] = [
 
 export const STRIP_HEIGHT = 38;
 const GAP = 6;
-const SIDE_GAP = 14;
+const SIDE_GAP = 12;
 
 export interface ActionStripOptions {
   /** Секунды добавки времени по предложениям; пусто — группа скрыта (безлимитный режим). */
@@ -21,8 +21,8 @@ export interface ActionStripOptions {
   onTime: (index: number) => void;
 }
 
-/** Цена на кнопке видна в момент решения: «бесплатно» или число фишек. */
-export const priceCaption = (cost: number): string => (cost === 0 ? 'бесплатно' : cost + ' ф.');
+/** Цена на кнопке видна в момент решения: число фишек («0 ф.» — бесплатно). */
+export const priceCaption = (cost: number): string => cost + ' ф.';
 
 /** Полоса над полем: три подсказки с ценой слева, добавление времени справа. */
 export class ActionStrip extends Container {
@@ -34,7 +34,7 @@ export class ActionStrip extends Container {
     this.hints = TIERS.map(
       (t) =>
         new Button({
-          caption: t.label + '\nбесплатно',
+          caption: t.label + '\n0 ф.',
           sfx: 'open',
           width: 60,
           height: STRIP_HEIGHT,
@@ -73,18 +73,18 @@ export class ActionStrip extends Container {
   layoutIn(width: number): void {
     const nh = this.hints.length;
     const nt = this.times.length;
-    const avail = width - (nt > 0 ? SIDE_GAP : 0);
-    const hintW = Math.min(64, Math.floor(((avail * nh) / (nh + nt * 0.78) - GAP * (nh - 1)) / nh));
-    const timeW = nt === 0 ? 0 : Math.min(52, Math.floor((avail - nh * hintW - GAP * (nh - 1) - GAP * (nt - 1)) / nt));
+    const n = nh + nt;
+    const gaps = GAP * (nh - 1) + (nt > 0 ? GAP * (nt - 1) + SIDE_GAP : 0);
+    const bw = Math.max(36, Math.min(nt > 0 ? 66 : 80, Math.floor((width - gaps) / n)));
     let x = 0;
     for (const b of this.hints) {
-      b.setWidth(hintW);
+      b.setWidth(bw);
       b.position.set(x, 0);
-      x += hintW + GAP;
+      x += bw + GAP;
     }
-    let tx = width - (nt * timeW + (nt - 1) * GAP);
+    let tx = width - (nt * bw + (nt - 1) * GAP);
     for (const b of this.times) {
-      b.setWidth(timeW);
+      b.setWidth(bw);
       b.position.set(tx, 0);
       tx += timeW + GAP;
     }

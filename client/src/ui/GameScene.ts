@@ -281,8 +281,8 @@ export class GameScene {
       stripHeight: STRIP_HEIGHT,
     });
     this.strip.visible = layout.stripY >= 0;
-    this.strip.position.set(layout.columnX, Math.max(0, layout.stripY));
-    this.strip.layoutIn(layout.columnW);
+    this.strip.position.set(layout.columnX + 16, Math.max(0, layout.stripY));
+    this.strip.layoutIn(layout.columnW - 32);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
     this.controlWidth = layout.controlWidth;
