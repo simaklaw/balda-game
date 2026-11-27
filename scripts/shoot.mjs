@@ -1,12 +1,12 @@
-// Сравнимая съёмка вариантов акцента: 5 вариантов × ночь/день × меню/партия × 2 вьюпорта.
-// Запуск: сервер на :8080 отдаёт client/dist; node scripts/shoot.mjs [outDir]
+// Съёмка экранов: ночь/день × меню/партия × 2 вьюпорта (режим ?shots=1 есть только в dev).
+// Запуск: npm run dev -w client; node scripts/shoot.mjs [outDir]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const out = process.argv[2] ?? 'shots';
 mkdirSync(out, { recursive: true });
 const quick = process.env.SHOT_QUICK === '1';
-const variants = process.env.SHOT_VARIANTS ? process.env.SHOT_VARIANTS.split(',') : quick ? ['A'] : ['A', 'B', 'C', 'D', 'E'];
+const base = process.env.SHOT_URL ?? 'http://localhost:5173'; // dev-сервер: в production режим съёмки вырезан
 const scenes = [
   ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],
   ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
@@ -23,7 +23,7 @@ let failed = 0;
 const jobs = [];
 for (const [vp, opts] of Object.entries(viewports)) {
   if (quick && vp !== '390') continue;
-  for (const v of variants) for (const [theme, screen, state] of chosen) jobs.push({ vp, opts, v, theme, screen, state });
+  for (const [theme, screen, state] of chosen) jobs.push({ vp, opts, theme, screen, state });
 }
 const contexts = new Map();
 const ctxFor = async (vp, opts) => {
@@ -31,10 +31,10 @@ const ctxFor = async (vp, opts) => {
   return contexts.get(vp);
 };
 const CONCURRENCY = Number(process.env.SHOT_CONCURRENCY ?? 1);
-const run = async ({ vp, opts, v, theme, screen, state }) => {
+const run = async ({ vp, opts, theme, screen, state }) => {
   const page = await (await ctxFor(vp, opts)).newPage();
-  page.on('pageerror', (e) => { failed++; console.error('pageerror', v, theme, screen, state, e.message); });
-  const url = `http://localhost:8080/?shots=1&variant=${v}&theme=${theme}&screen=${screen}&state=${state}&seed=20260101`;
+  page.on('pageerror', (e) => { failed++; console.error('pageerror', theme, screen, state, e.message); });
+  const url = `${base}/?shots=1&theme=${theme}&screen=${screen}&state=${state}&seed=20260101`;
   await page.goto(url);
   try {
     await page.waitForFunction('window.__shotReady === true', null, { timeout: 120000 });
@@ -42,7 +42,7 @@ const run = async ({ vp, opts, v, theme, screen, state }) => {
     failed++;
     console.error('не дождались __shotReady', url);
   }
-  await page.screenshot({ timeout: 90000, path: `${out}/${v}-${theme}-${screen}-${state}-${vp}.png` });
+  await page.screenshot({ timeout: 90000, path: `${out}/${theme}-${screen}-${state}-${vp}.png` });
   await page.close();
 };
 const queue = [...jobs];
@@ -51,7 +51,7 @@ await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
     try {
       await run(j);
     } catch (e) {
-      console.error('повтор после сбоя', j.v, j.theme, j.screen, j.state, String(e).slice(0, 120));
+      console.error('повтор после сбоя', j.theme, j.screen, j.state, String(e).slice(0, 120));
       await run(j);
     }
   }

@@ -1,5 +1,4 @@
 /** Палитры тёмной и светлой темы и управление активной темой. */
-import { ACCENTS, currentVariant } from './variants';
 
 export interface Palette {
   bg: number;
@@ -35,7 +34,18 @@ export interface Palette {
 
 export type ThemeKind = 'dark' | 'light';
 
-const ACCENT = ACCENTS[currentVariant()];
+/**
+ * Единственный акцент: апельсин, тон 25° ± 3°. Ночью яркий (подпись чернильная),
+ * днём жжёный (подпись светлая). Темы меняют яркость, не тон.
+ */
+const ACCENT = {
+  hot: 0xff7a18,
+  hot2: 0xff9a45,
+  hotDk: 0xd95f08,
+  day: 0xb85410,
+  day2: 0xd06a1c,
+  dayDk: 0x8f3f08,
+} as const;
 
 export const DARK: Palette = {
   // «Апельсин на графите»: холодный графит цеха, тёплая бумага литер, один апельсиновый акцент.

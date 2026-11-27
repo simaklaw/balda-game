@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DARK, LIGHT, contrastRatio, luminance, textColorOn } from '../src/theme';
-import { ACCENTS } from '../src/variants';
-import type { VariantId } from '../src/variants';
 
 const hue = (c: number): number => {
   const r = ((c >> 16) & 255) / 255;
@@ -36,25 +34,25 @@ describe.each([
     expect(P.cellNew).toBe(P.accent);
     expect(new Set(P.sheen).size).toBe(1);
   });
-  it('подпись на заливке акцента читается (≥ 4.5:1)', () => {
+  it('подпись на заливке читается (≥ 4.5:1)', () => {
     for (const fill of [P.accent, P.accentDark, P.panel]) {
       expect(contrastRatio(textColorOn(fill), fill)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
 
-describe.each(Object.keys(ACCENTS) as VariantId[])('вариант акцента %s', (id) => {
-  const a = ACCENTS[id];
-  it('тон 22–32°, одинаков в обеих темах (±5°)', () => {
-    expect(hue(a.hot)).toBeGreaterThanOrEqual(22);
-    expect(hue(a.hot)).toBeLessThanOrEqual(33);
-    expect(Math.abs(hue(a.hot) - hue(a.day))).toBeLessThanOrEqual(5);
+describe('акцент апельсин', () => {
+  it('точные значения владельца', () => {
+    expect(DARK.accent).toBe(0xff7a18);
+    expect(LIGHT.accent).toBe(0xb85410);
   });
-  it('подпись на оранжевом: тёмная ночью, читаемая днём (≥ 4.5:1), акцент виден на панели', () => {
-    expect(contrastRatio(textColorOn(a.hot), a.hot)).toBeGreaterThanOrEqual(4.5);
-    expect(textColorOn(a.hot)).toBe(0x1a1509); // белый на ярком апельсине — провал
-    expect(contrastRatio(textColorOn(a.day), a.day)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(a.hot, DARK.panel)).toBeGreaterThanOrEqual(3);
-    expect(contrastRatio(a.day, LIGHT.panel)).toBeGreaterThanOrEqual(3);
+  it('тон 25° ± 3°, разница между темами ≤ 3°', () => {
+    expect(Math.abs(hue(DARK.accent) - 25)).toBeLessThanOrEqual(3);
+    expect(Math.abs(hue(LIGHT.accent) - 25)).toBeLessThanOrEqual(3);
+    expect(Math.abs(hue(DARK.accent) - hue(LIGHT.accent))).toBeLessThanOrEqual(3);
+  });
+  it('ночью подпись чернильная (белая на ярком апельсине — 2.6:1), днём светлая', () => {
+    expect(textColorOn(DARK.accent)).toBe(0x1a1509);
+    expect(textColorOn(LIGHT.accent)).toBe(0xf6efdc);
   });
 });

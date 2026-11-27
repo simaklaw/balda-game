@@ -35,7 +35,9 @@ export function parseShot(search: string): ShotSpec | null {
   };
 }
 
+/** Только в dev-сборке: в production-бандле ветка вырезается (import.meta.env.DEV === false). */
 export function readShot(): ShotSpec | null {
+  if (!import.meta.env.DEV) return null;
   return typeof location === 'undefined' ? null : parseShot(location.search);
 }
 
