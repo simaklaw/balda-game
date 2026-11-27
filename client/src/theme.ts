@@ -74,7 +74,7 @@ export const DARK: Palette = {
   success: 0x5fa872,
   player: 0xc8c4bc,
   gold: 0xc8c4bc,
-  tileEdge: 0x7c838a,
+  tileEdge: 0x5f666d,
   bgGlow: 0x1e2126,
   frame: 0x3c4249,
   frameEdge: 0x8a9096,
