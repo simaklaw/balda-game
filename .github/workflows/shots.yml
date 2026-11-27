@@ -15,10 +15,10 @@ jobs:
           node-version: 20
       - run: rm -rf shots
       - run: npm ci
-      - run: cd client && NODE_ENV=development npx vite build --outDir /tmp/shots-dist --emptyOutDir
+      - run: cd client && NODE_ENV=development npx vite build
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       - run: |
-          (cd /tmp/shots-dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          (cd client/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
           sleep 2
           node scripts/shoot.mjs shots
       - if: always()
