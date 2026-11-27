@@ -12,7 +12,8 @@ describe('физическая клавиатура', () => {
   it('латинская раскладка переводится по физической клавише', () => {
     expect(k('q', 'KeyQ')).toEqual({ kind: 'letter', letter: 'й' });
     expect(k('f', 'KeyF')).toEqual({ kind: 'letter', letter: 'а' });
-    expect(k(',', 'Comma')).toBeNull(); // не буква латиницы
+    expect(k(',', 'Comma')).toEqual({ kind: 'letter', letter: 'б' });
+    expect(k('1', 'Digit1')).toBeNull();
     expect(k('[', 'BracketLeft')).toEqual({ kind: 'letter', letter: 'х' });
   });
   it('управляющие клавиши', () => {
