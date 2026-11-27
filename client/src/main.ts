@@ -94,6 +94,9 @@ async function bootstrap(): Promise<void> {
     resolution: perfConfig.resolution,
     autoDensity: perfConfig.autoDensity,
   });
+  app.canvas.tabIndex = 0;
+  app.canvas.setAttribute('role', 'application');
+  app.canvas.setAttribute('aria-label', 'Балда: игровое поле');
   document.body.appendChild(app.canvas);
   installAudioUnlock();
   document.body.style.background = cssBackground();
