@@ -14,10 +14,12 @@ export interface GameLayoutInput {
   keyboardHeight: number;
   /** Кнопок в панели управления: 4 в оффлайне, 3 в онлайне. */
   controlCount: number;
+  /** Высота полосы действий над полем (подсказки/время); 0 или не задана — полосы нет. */
+  stripHeight?: number;
 }
 
 /** Раскладка ветки до добавления центральной колонки. */
-type BranchLayout = Omit<GameLayout, 'columnX' | 'columnW'>;
+type BranchLayout = Omit<GameLayout, 'columnX' | 'columnW' | 'stripY'>;
 
 export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'desktop';
 
@@ -49,6 +51,8 @@ export interface GameLayout {
   /** Центральная колонка: у всех веток, кроме desktop, это весь экран. */
   columnX: number;
   columnW: number;
+  /** Верх полосы действий; −1 — полосы в этой раскладке нет. */
+  stripY: number;
   fits: boolean;
   unfitReason: 'board-too-tall' | 'board-too-wide' | null;
 }
@@ -189,7 +193,8 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
       : innerW > innerH
         ? layoutLandscapeCompact(input)
         : layoutPortrait(input, keyboardHeight, controlCount);
-  return { ...base, columnX: 0, columnW: width };
+  const stripY = base.orientation === 'portrait' && (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1;
+  return { ...base, columnX: 0, columnW: width, stripY };
 }
 
 /**
@@ -217,6 +222,7 @@ function layoutDesktop(input: GameLayoutInput): GameLayout {
     keyboardX: p.keyboardX + columnX,
     columnX,
     columnW: colW,
+    stripY: (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1,
   };
 }
 
@@ -226,7 +232,8 @@ function layoutPortrait(
   controlCount: number,
 ): BranchLayout {
   const { width, height, boardSize, insets } = input;
-  const reservedTop = HUD_RESERVED + insets.top;
+  const strip = (input.stripHeight ?? 0) > 0 ? (input.stripHeight ?? 0) + 6 : 0;
+  const reservedTop = HUD_RESERVED + insets.top + strip;
   const reservedBottom = keyboardHeight + CONTROL_BLOCK + KEYBOARD_GAP + insets.bottom;
 
   const cellFromWidth = Math.floor((width - 20 - insets.left - insets.right) / boardSize);

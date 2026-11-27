@@ -144,6 +144,41 @@ describe('десктоп: одна центральная колонка', () =>
   });
 });
 
+describe('полоса действий над полем', () => {
+  for (const [w, h, ins] of [[390, 844, PHONE_INSETS], [360, 640, NO_INSETS], [1280, 800, NO_INSETS], [320, 568, NO_INSETS]] as const) {
+    for (const n of [3, 5, 7] as const) {
+      it(`${w}x${h} поле ${n}: полоса выше поля, ниже HUD, поле влезает`, () => {
+        const l = computeGameLayout({
+          width: w, height: h, boardSize: n, insets: ins, stripHeight: 38,
+          keyboardHeight: keyboardMetricsFor(w - ins.left - ins.right, PORTRAIT_ROWS).height, controlCount: 4,
+        });
+        expect(l.stripY).toBeGreaterThanOrEqual(ins.top + 84);
+        expect(l.boardY).toBeGreaterThanOrEqual(l.stripY + 38);
+        if (l.fits) {
+          expect(l.cellSize).toBeGreaterThanOrEqual(MIN_CELL);
+          expect(l.boardY + l.cellSize * n).toBeLessThanOrEqual(l.keyboardY - KEYBOARD_GAP);
+        }
+      });
+    }
+  }
+
+  it('без stripHeight раскладка прежняя и полосы нет', () => {
+    const l = computeGameLayout({
+      width: 390, height: 844, boardSize: 5, insets: PHONE_INSETS,
+      keyboardHeight: keyboardMetricsFor(390, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(l.stripY).toBe(-1);
+  });
+
+  it('в ландшафтных раскладках полосы нет', () => {
+    const l = computeGameLayout({
+      width: 844, height: 390, boardSize: 5, insets: NO_INSETS, stripHeight: 38,
+      keyboardHeight: keyboardMetricsFor(844, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(l.stripY).toBe(-1);
+  });
+});
+
 describe('computeGameLayout — контрольные значения',
   () => {
   it('320×568 n=3/5/7',

@@ -56,6 +56,11 @@ export class TimerModel {
     this.activePlayer = -1;
   }
 
+  /** Добавить время игроку (купленная добавка). */
+  addMs(player: 0 | 1, ms: number): void {
+    if (ms > 0) this.remainingMs[player] += ms;
+  }
+
   /** Остановить часы (партия окончена). */
   stop(): void {
     this.activePlayer = -1;
