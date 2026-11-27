@@ -21,8 +21,10 @@ describe.each([
     expect(Math.abs(luminance(P.frame) - luminance(P.panel))).toBeGreaterThanOrEqual(0.02);
   });
   it('лист светлый в обеих темах, линии клетки видны, буква читается на бумаге', () => {
-    expect(luminance(P.sheet)).toBeGreaterThan(0.8);
-    expect(luminance(P.sheetShade)).toBeGreaterThan(0.7);
+    // Ночью бумага приглушена, чтобы не бить по глазам; днём — светлая.
+    const floor = _name === 'тёмная' ? 0.55 : 0.8;
+    expect(luminance(P.sheet)).toBeGreaterThan(floor);
+    expect(luminance(P.sheetShade)).toBeGreaterThan(floor - 0.1);
     expect(contrastRatio(P.sheetLine, P.sheet)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(P.letterText, P.sheet)).toBeGreaterThanOrEqual(7);
     expect(contrastRatio(P.tileEdge, P.sheet)).toBeGreaterThanOrEqual(3);
