@@ -16,7 +16,7 @@ async function open(ctxOpts, tag) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => note(`[${tag}] pageerror ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') note(`[${tag}] console.error ${m.text()}`); });
-  await page.goto(`${base}/?shots=1&theme=night&screen=game&state=idle&seed=20260101`);
+  await page.goto(`${base}/?dbg=1&shots=1&theme=night&screen=game&state=idle&seed=20260101`);
   await page.waitForFunction('window.__shotReady === true', null, { timeout: 120000 });
   return page;
 }
@@ -31,7 +31,7 @@ async function probe(page, tag, tap) {
     await tap(x, y);
     await page.waitForTimeout(400);
     await page.screenshot({ timeout: 90000, path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });
-    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell})')));
+    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(%X%, %Y%) : null})'.replace('%X%', x).replace('%Y%', y)));
   }
 }
 
@@ -45,18 +45,18 @@ try {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => note(`[real] pageerror ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') note(`[real] console.error ${m.text()}`); });
-  await page.goto(`${base}/`);
+  await page.goto(`${base}/?dbg=1`);
   await page.waitForTimeout(6000);
   await page.screenshot({ timeout: 90000, path: `${out}/real-0-menu.png` });
   await page.touchscreen.tap(195, 655);
   await page.waitForTimeout(2500);
   await page.screenshot({ timeout: 90000, path: `${out}/real-1-game.png` });
   let n = 1;
-  for (const [x, y] of [[195, 290], [83, 290], [195, 400], [307, 400]]) {
+  for (const [x, y] of [[195, 200], [83, 420], [195, 420], [307, 420]]) {
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(700);
     await page.screenshot({ timeout: 90000, path: `${out}/real-${++n}-tap-${x}x${y}.png` });
-    note(`[real] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell})')));
+    note(`[real] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(%X%, %Y%) : null})'.replace('%X%', x).replace('%Y%', y)));
   }
 } catch (e) {
   note(`[real] сбой сценария: ${String(e).slice(0, 200)}`);

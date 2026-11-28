@@ -101,6 +101,8 @@ function formatClock(ms: number): string {
 }
 
 /** Экран партии: поле, кастомная клавиатура, drag-to-select, часы, история ходов. */
+const DBG = typeof location !== 'undefined' && location.search.includes('dbg');
+
 export class GameScene {
   readonly view = new Container();
   private readonly app: Application;
@@ -255,6 +257,13 @@ export class GameScene {
     this.layout();
 
     this.inputLayer.on('pointerdown', (e: FederatedPointerEvent) => this.onPointerDown(e));
+    if (DBG) {
+      (window as unknown as Record<string, unknown>).__hit = (x: number, y: number): string => {
+        const t = app.renderer.events.rootBoundary.hitTest(x, y);
+        if (t === null) return 'null';
+        return `${t.constructor.name}${t === this.inputLayer ? '=inputLayer' : ''} vis=${String(t.visible)}`;
+      };
+    }
     app.stage.on('pointermove', this.stageMove);
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
@@ -372,19 +381,19 @@ export class GameScene {
 
   private onPointerDown(e: FederatedPointerEvent): void {
     const dbg = (k: string): void => {
-      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>)[k] = (((window as unknown as Record<string, number>)[k]) ?? 0) + 1;
+      if (DBG) (window as unknown as Record<string, unknown>)[k] = (((window as unknown as Record<string, number>)[k]) ?? 0) + 1;
     };
     dbg('__pd0');
     if (this.cancelPendingMove()) return;
     dbg('__pd1');
     if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) {
-      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pdGuard = `human=${String(this.controller.isHumanTurn)} ai=${String(this.aiThinking)} hist=${String(this.historyOpen)}`;
+      if (DBG) (window as unknown as Record<string, unknown>).__pdGuard = `human=${String(this.controller.isHumanTurn)} ai=${String(this.aiThinking)} hist=${String(this.historyOpen)}`;
       return;
     }
     dbg('__pd2');
     const local = this.boardView.toLocal(e.global);
     const cell = this.boardView.cellAt(local.x, local.y);
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pdCell = `${local.x.toFixed(0)},${local.y.toFixed(0)} g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
+    if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `${local.x.toFixed(0)},${local.y.toFixed(0)} g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (cell === null) return;
     this.dragActive = true;
     const phase = this.selection.snapshot.phase;
