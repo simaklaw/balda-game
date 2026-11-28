@@ -1,0 +1,12 @@
+file:///home/runner/work/balda-game/balda-game/scripts/tap-check.mjs:34
+    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(%X%, %Y%) : null})'.replace('%X%', x).replace('%Y%', y)));
+                                                                                                                                                                                                                                                                              ^
+
+SyntaxError: missing ) after argument list
+    at compileSourceTextModule (node:internal/modules/esm/utils:346:16)
+    at ModuleLoader.moduleStrategy (node:internal/modules/esm/translators:146:18)
+    at #translate (node:internal/modules/esm/loader:497:12)
+    at ModuleLoader.loadAndTranslate (node:internal/modules/esm/loader:544:27)
+    at async ModuleJob._link (node:internal/modules/esm/module_job:148:19)
+
+Node.js v20.20.2
