@@ -10,6 +10,9 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable
 const logs = [];
 const note = (l) => { logs.push(l); console.log(l); };
 let bad = 0;
+async function dbgState(page, x, y) {
+  return page.evaluate(([px, py]) => ({ pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(px, py) : null }), [x, y]);
+}
 
 async function open(ctxOpts, tag) {
   const ctx = await browser.newContext({ ...ctxOpts, reducedMotion: 'reduce' });
@@ -31,7 +34,7 @@ async function probe(page, tag, tap) {
     await tap(x, y);
     await page.waitForTimeout(400);
     await page.screenshot({ timeout: 90000, path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });
-    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(%X%, %Y%) : null})'.replace('%X%', x).replace('%Y%', y)));
+    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await dbgState(page, x, y)));
   }
 }
 
@@ -56,7 +59,7 @@ try {
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(700);
     await page.screenshot({ timeout: 90000, path: `${out}/real-${++n}-tap-${x}x${y}.png` });
-    note(`[real] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell, hit: window.__hit ? window.__hit(%X%, %Y%) : null})'.replace('%X%', x).replace('%Y%', y)));
+    note(`[real] tap ${x},${y}: ` + JSON.stringify(await dbgState(page, x, y)));
   }
 } catch (e) {
   note(`[real] сбой сценария: ${String(e).slice(0, 200)}`);
