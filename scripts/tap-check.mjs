@@ -34,7 +34,9 @@ async function probe(page, tag, tap) {
     await tap(x, y);
     await page.waitForTimeout(400);
     await page.screenshot({ timeout: 90000, path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });
-    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await dbgState(page, x, y)));
+    const st = await dbgState(page, x, y);
+    note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(st));
+    if (!st.cell) { bad++; note(`[${tag}] FAIL: касание ${x},${y} не дошло до поля`); }
   }
 }
 

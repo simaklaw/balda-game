@@ -1,5 +1,5 @@
 import { announce, mapKey } from '../a11y';
-import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
 import { defaultConfigFor, findAiMove, pickStartWord } from '@balda/shared';
@@ -111,7 +111,6 @@ export class GameScene {
   private readonly controller: LocalGameController;
   private readonly selection: SelectionModel;
   private readonly timer: TimerModel;
-  private readonly inputLayer: Graphics;
   private readonly hud: HudView;
   private readonly boardView: BoardView;
   private readonly timerText: Text;
@@ -161,11 +160,10 @@ export class GameScene {
     this.timer = new TimerModel(TIME_PRESETS[options.timeControl]);
 
     const insets = safeInsets();
-    this.inputLayer = new Graphics()
-      .rect(0, 0, app.screen.width, app.screen.height)
-      .fill({ color: 0xffffff, alpha: 0 });
-    this.inputLayer.eventMode = 'static';
-    this.view.addChild(this.inputLayer);
+    // Приём касаний по свободному месту: сама сцена с hitArea во весь экран.
+    // (Прозрачный Graphics с alpha 0 в Pixi v8 касания не принимал — поле «молчало».)
+    this.view.eventMode = 'static';
+    this.view.hitArea = new Rectangle(0, 0, app.screen.width, app.screen.height);
 
     this.hud = new HudView(app.screen.width, { human: options.playerName ?? 'Вы', opponent: 'Бот' });
     if (options.playerAvatar !== undefined && options.playerAvatar !== null) this.hud.setAvatar(0, options.playerAvatar);
@@ -256,22 +254,9 @@ export class GameScene {
 
     this.layout();
 
-    this.inputLayer.on('pointerdown', (e: FederatedPointerEvent) => this.onPointerDown(e));
-    if (DBG) {
-      (window as unknown as Record<string, unknown>).__hit = (x: number, y: number): string => {
-        const t = app.renderer.events.rootBoundary.hitTest(x, y);
-        if (t === null) return 'null';
-        const chain: string[] = [];
-        for (let n: Container | null = t; n !== null; n = n.parent) {
-          chain.push(`${n.constructor.name}${n === this.inputLayer ? '=INPUT' : ''}[${n.eventMode} ${n.width.toFixed(0)}x${n.height.toFixed(0)}@${n.x.toFixed(0)},${n.y.toFixed(0)} a=${n.alpha} ch=${n.children.length} i=${this.view.children.indexOf(n)}]`);
-        }
-        const il = this.inputLayer;
-        const b = il.getBounds();
-        const lp = il.toLocal({ x, y });
-        const extra = `IL[vis=${String(il.visible)} rend=${String(il.renderable)} wa=${il.worldAlpha} mode=${il.eventMode} b=${b.x.toFixed(0)},${b.y.toFixed(0)},${b.width.toFixed(0)}x${b.height.toFixed(0)} cp=${String(il.containsPoint(lp))} par=${il.parent === this.view} viewIn=${String(this.view.parent !== null)} viewMode=${this.view.eventMode} ic=${String(this.view.interactiveChildren)} sc=${this.app.stage.children.length}]`;
-        return `${chain.join(' < ')} ${extra}`;
-      };
-    }
+    this.view.on('pointerdown', (e: FederatedPointerEvent) => {
+      if (e.target === this.view) this.onPointerDown(e);
+    });
     app.stage.on('pointermove', this.stageMove);
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
@@ -292,8 +277,7 @@ export class GameScene {
     const insets = safeInsets();
     const width = this.app.screen.width;
     const height = this.app.screen.height;
-    this.inputLayer.clear();
-    this.inputLayer.rect(0, 0, width, height).fill({ color: 0xffffff, alpha: 0 });
+    this.view.hitArea = new Rectangle(0, 0, width, height);
     const layout = computeGameLayout({
       width,
       height,
