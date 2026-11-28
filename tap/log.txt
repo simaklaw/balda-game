@@ -1,0 +1,32 @@
+[touch] tap 122,165: {"hit":"tt vis=true"}
+[touch] tap 195,165: {"hit":"tt vis=true"}
+[touch] tap 50,238: {"hit":"tt vis=true"}
+[touch] tap 267,238: {"hit":"tt vis=true"}
+[touch] tap 122,382: {"hit":"tt vis=true"}
+[touch] tap 195,382: {"hit":"tt vis=true"}
+[mouse] tap 122,165: {"hit":"tt vis=true"}
+[mouse] tap 195,165: {"hit":"tt vis=true"}
+[mouse] tap 50,238: {"hit":"tt vis=true"}
+[mouse] tap 267,238: {"hit":"tt vis=true"}
+[mouse] tap 122,382: {"hit":"tt vis=true"}
+[mouse] tap 195,382: {"hit":"tt vis=true"}
+[real] tap 195,200: {"hit":null}
+[real] tap 83,420: {"hit":null}
+[real] tap 195,420: {"hit":null}
+[real] tap 307,420: {"hit":null}
+[touch] tap 122,165: {"hit":"tt vis=true"}
+[touch] tap 195,165: {"hit":"tt vis=true"}
+[touch] tap 50,238: {"hit":"tt vis=true"}
+[touch] tap 267,238: {"hit":"tt vis=true"}
+[touch] tap 122,382: {"hit":"tt vis=true"}
+[touch] tap 195,382: {"hit":"tt vis=true"}
+[mouse] tap 122,165: {"hit":"tt vis=true"}
+[mouse] tap 195,165: {"hit":"tt vis=true"}
+[mouse] tap 50,238: {"hit":"tt vis=true"}
+[mouse] tap 267,238: {"hit":"tt vis=true"}
+[mouse] tap 122,382: {"hit":"tt vis=true"}
+[mouse] tap 195,382: {"hit":"tt vis=true"}
+[real] tap 195,200: {"hit":null}
+[real] tap 83,420: {"hit":null}
+[real] tap 195,420: {"hit":null}
+[real] tap 307,420: {"hit":null}
