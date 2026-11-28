@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
+import { Application, Container, Rectangle, Text } from 'pixi.js';
 import { minWordLengthFor, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
