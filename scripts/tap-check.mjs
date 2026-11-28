@@ -23,11 +23,10 @@ async function open(ctxOpts, tag) {
 // Ищем пустую клетку перебором сетки по зоне поля: после касания клавиатура видна, если картинка изменилась сильно.
 async function probe(page, tag, tap) {
   await page.screenshot({ path: `${out}/${tag}-0-before.png` });
-  const vp = page.viewportSize();
-  const pts = [];
-  for (let fy = 0.3; fy <= 0.62; fy += 0.08) for (let fx = 0.15; fx <= 0.85; fx += 0.14) pts.push([Math.round(vp.width * fx), Math.round(vp.height * fy)]);
+  // Клетки с большим «+» в кадре 390×700 (позиции для сида съёмки): их касание обязано открыть клавиатуру.
+  const pts = [[122, 165], [195, 165], [50, 238], [267, 238], [122, 382], [195, 382]];
   let i = 0;
-  for (const [x, y] of pts.slice(0, 6)) {
+  for (const [x, y] of pts) {
     await tap(x, y);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });

@@ -16,6 +16,8 @@ export const RTC_CONFIG: RTCConfiguration = {
       username: 'openrelayproject',
       credential: 'openrelayproject',
     },
+    // Ещё публичные ретрансляторы: бесплатные и нестабильные, поэтому несколько — отбирает сам ICE.
+    { urls: ['turn:freestun.net:3478', 'turns:freestun.net:5349'], username: 'free', credential: 'free' },
   ],
 };
 export const ICE_WAIT_MS = 6000;
@@ -33,6 +35,8 @@ function summaryText(sdp: string): string {
 
 export interface LinkEvents {
   onStatus: (text: string, kind: 'info' | 'ok' | 'error') => void;
+  /** Подробный журнал для диагностики (его можно скопировать и прислать разработчику). */
+  onLog?: (line: string) => void;
   /** Связь установлена и партия началась: сцене партии отдаётся канал и стартовое состояние. */
   onReady: (net: GameNet, state: RoomState) => void;
 }

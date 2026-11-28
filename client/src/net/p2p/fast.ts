@@ -37,13 +37,24 @@ class Negotiator {
       if (e.candidate !== null) this.batch.push(e.candidate.toJSON());
       this.scheduleFlush(e.candidate === null);
     };
+    const log = (s: string): void => ev.onLog?.(s);
+    this.pc.onicegatheringstatechange = () => log(`сбор маршрутов: ${this.pc.iceGatheringState}`);
+    this.pc.onicecandidateerror = (e) => {
+      const x = e as RTCPeerConnectionIceErrorEvent;
+      log(`ошибка сервера ${x.url ?? ''}: ${x.errorCode} ${x.errorText ?? ''}`);
+    };
     this.pc.oniceconnectionstatechange = () => {
       const st = this.pc.iceConnectionState;
+      log(`ICE: ${st}`);
       if (st === 'checking') ev.onStatus('Проверяю маршруты между телефонами…', 'info');
       if (st === 'failed') onFailed();
     };
     this.pc.onconnectionstatechange = () => {
-      if (this.pc.connectionState === 'failed') onFailed();
+      log(`соединение: ${this.pc.connectionState}`);
+      if (this.pc.connectionState === 'failed') {
+        void this.pairs().then((t) => log(t));
+        onFailed();
+      }
     };
   }
 
@@ -82,6 +93,21 @@ class Negotiator {
     } catch {
       /* кандидат от прошлой попытки или неподдерживаемый — пропускаем */
     }
+  }
+
+  /** Состояние пар кандидатов: сколько проверок идёт, провалилось, удалось. */
+  async pairs(): Promise<string> {
+    const counts: Record<string, number> = {};
+    try {
+      const stats = await this.pc.getStats();
+      stats.forEach((r: { type?: string; state?: string }) => {
+        if (r.type === 'candidate-pair' && r.state !== undefined) counts[r.state] = (counts[r.state] ?? 0) + 1;
+      });
+    } catch {
+      /* статистика недоступна */
+    }
+    const text = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', ');
+    return `пары кандидатов: ${text === '' ? 'нет' : text}`;
   }
 
   summary(): string {
@@ -128,6 +154,7 @@ export function startFastHost(name: string, dawg: Dawg, ev: LinkEvents): FastRoo
       } else if (m.k === 'ice' && neg !== null) await neg.addRemote(m.c);
     },
     () => ev.onStatus('Нет связи с сервисом обмена (ntfy.sh). Используйте вкладку «Вручную»', 'error'),
+    (line) => ev.onLog?.(line),
   );
 
   async function begin(name0: string): Promise<void> {
@@ -254,6 +281,7 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
       } else if (m.k === 'ice' && neg !== null) await neg.addRemote(m.c);
     },
     () => ev.onStatus('Нет связи с сервисом обмена (ntfy.sh). Используйте вкладку «Вручную»', 'error'),
+    (line) => ev.onLog?.(line),
   );
 
   return {

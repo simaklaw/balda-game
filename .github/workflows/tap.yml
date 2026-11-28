@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: rm -rf tap
+      - run: rm -rf tap && mkdir tap
       - run: npm ci
       - run: cd client && NODE_ENV=development npx vite build
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium

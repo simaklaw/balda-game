@@ -59,8 +59,16 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
   tabs.append(tabHost, tabGuest);
   const body = el('div');
   const status = el('div', `margin-top:8px;min-height:20px;font-size:14px;color:${css(p.textDim)};`);
+  const logLines: string[] = [];
+  const logBox = el('textarea', `${boxCss}height:96px;font-size:11px;display:none;`);
+  logBox.readOnly = true;
+  const logCopy = el('button', btnCss(false) + 'display:none;font-size:13px;padding:8px;', 'Копировать журнал (для диагностики)');
+  logCopy.onclick = () => {
+    logBox.select();
+    void navigator.clipboard?.writeText(logBox.value).then(() => setStatus('Журнал скопирован', 'ok')).catch(() => undefined);
+  };
   const back = el('button', btnCss(false), 'Назад');
-  card.append(title, hint, modes, tabs, body, status, back);
+  card.append(title, hint, modes, tabs, body, status, logBox, logCopy, back);
 
   const setStatus = (text: string, kind: 'info' | 'ok' | 'error' = 'info'): void => {
     status.textContent = text;
@@ -95,6 +103,14 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
 
   const events = {
     onStatus: setStatus,
+    onLog: (line: string): void => {
+      const t = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+      logLines.push(`${t} ${line}`);
+      logBox.value = logLines.slice(-60).join('\n');
+      logBox.scrollTop = logBox.scrollHeight;
+      logBox.style.display = 'block';
+      logCopy.style.display = 'block';
+    },
     onReady: (net: GameNet, state: RoomState): void => {
       if (closed) return;
       closed = true;

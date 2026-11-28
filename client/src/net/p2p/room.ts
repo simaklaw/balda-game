@@ -69,7 +69,12 @@ export interface Relay {
 }
 
 /** Подписка на комнату + отправка. Ошибка сообщается один раз, если канал так и не открылся. */
-export function openRelay(code: string, on: (e: RelayEvent) => void | Promise<void>, onUnavailable: () => void): Relay {
+export function openRelay(
+  code: string,
+  on: (e: RelayEvent) => void | Promise<void>,
+  onUnavailable: () => void,
+  log: (line: string) => void = () => undefined,
+): Relay {
   const url = `${RELAY_BASE}/${topicFor(code)}`;
   let closed = false;
   let opened = false;
@@ -77,14 +82,17 @@ export function openRelay(code: string, on: (e: RelayEvent) => void | Promise<vo
   const timer = setTimeout(() => {
     if (!opened && !closed) onUnavailable();
   }, 8000);
+  es.onerror = () => log(`сервис обмена: ошибка канала (состояние ${es.readyState})`);
   es.onmessage = (e: MessageEvent<string>) => {
     const ev = parseRelayEvent(e.data);
     if (ev === null) return;
+    if (ev.kind === 'msg') log(`← ${ev.msg.from}:${ev.msg.k}`);
     if (ev.kind === 'open') opened = true;
     void Promise.resolve(on(ev)).catch(() => undefined);
   };
   es.addEventListener('open', () => {
     opened = true;
+    log('сервис обмена: канал открыт');
     void Promise.resolve(on({ kind: 'open' })).catch(() => undefined);
   });
   let chain: Promise<unknown> = Promise.resolve();
@@ -92,7 +100,12 @@ export function openRelay(code: string, on: (e: RelayEvent) => void | Promise<vo
     send(msg) {
       if (closed) return;
       // Строго по очереди: порядок «предложение → кандидаты» важен.
-      chain = chain.then(() => fetch(url, { method: 'POST', body: JSON.stringify(msg) }).catch(() => undefined));
+      chain = chain.then(() =>
+        fetch(url, { method: 'POST', body: JSON.stringify(msg) }).then(
+          (r) => log(`→ ${msg.from}:${msg.k} HTTP ${r.status}`),
+          (err: unknown) => log(`→ ${msg.from}:${msg.k} ошибка сети: ${String(err)}`),
+        ),
+      );
     },
     close() {
       closed = true;
