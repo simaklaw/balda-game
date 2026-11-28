@@ -4,6 +4,8 @@ import type { GameConfig } from '@balda/shared';
 import { decodeSignal, encodeSignal } from '../src/net/p2p/codec';
 import { HostGame } from '../src/net/p2p/hostGame';
 import { candidateSummary } from '../src/net/p2p/link';
+import { formatRoomCode, makeRoomCode, normalizeRoomCode, parseRelayEvent, topicFor } from '../src/net/p2p/room';
+
 import type { ServerMessage } from '../src/net/protocol';
 
 describe('код связи', () => {
@@ -97,5 +99,44 @@ describe('сводка маршрутов', () => {
     ].join('\r\n');
     expect(candidateSummary(sdp)).toEqual({ host: 2, srflx: 1, relay: 1 });
     expect(candidateSummary('')).toEqual({ host: 0, srflx: 0, relay: 0 });
+  });
+});
+
+
+describe('код комнаты', () => {
+  it('генерируется из однозначных символов нужной длины', () => {
+    for (let i = 0; i < 200; i++) {
+      const c = makeRoomCode();
+      expect(c).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+      expect(normalizeRoomCode(c)).toBe(c);
+    }
+  });
+  it('ввод с дефисом, пробелами и в нижнем регистре принимается', () => {
+    expect(normalizeRoomCode(' k7m2-qx4r ')).toBe('K7M2QX4R');
+    expect(formatRoomCode('K7M2QX4R')).toBe('K7M2-QX4R');
+    expect(topicFor('K7M2QX4R')).toBe('balda-p2p-K7M2QX4R');
+  });
+  it('неверные коды отклоняются', () => {
+    expect(normalizeRoomCode('K7M2QX4')).toBeNull();
+    expect(normalizeRoomCode('K7M2QX40')).toBeNull(); // 0 нет в алфавите
+    expect(normalizeRoomCode('')).toBeNull();
+  });
+});
+
+describe('события комнаты', () => {
+  const ev = (m: unknown) => JSON.stringify({ event: 'message', message: JSON.stringify(m) });
+  it('разбирает приветствие, предложение, ответ и кандидатов', () => {
+    expect(parseRelayEvent(ev({ from: 'g', k: 'hello', name: 'Аня' }))).toEqual({ kind: 'msg', msg: { from: 'g', k: 'hello', name: 'Аня' } });
+    expect(parseRelayEvent(ev({ from: 'h', k: 'offer', sdp: 'v=0', name: 'Хост' }))).toEqual({ kind: 'msg', msg: { from: 'h', k: 'offer', sdp: 'v=0', name: 'Хост' } });
+    const ice = parseRelayEvent(ev({ from: 'g', k: 'ice', c: [{ candidate: 'candidate:1 1 udp 1 1.2.3.4 5 typ host' }, 5, null] }));
+    expect(ice).toEqual({ kind: 'msg', msg: { from: 'g', k: 'ice', c: [{ candidate: 'candidate:1 1 udp 1 1.2.3.4 5 typ host' }] } });
+  });
+  it('служебное «open» распознаётся, мусор и чужие форматы — нет', () => {
+    expect(parseRelayEvent(JSON.stringify({ event: 'open' }))).toEqual({ kind: 'open' });
+    expect(parseRelayEvent(JSON.stringify({ event: 'keepalive' }))).toBeNull();
+    expect(parseRelayEvent('не json')).toBeNull();
+    expect(parseRelayEvent(ev({ from: 'x', k: 'hello' }))).toBeNull();
+    expect(parseRelayEvent(ev({ from: 'h', k: 'offer', sdp: '' }))).toBeNull();
+    expect(parseRelayEvent(JSON.stringify({ event: 'message', message: 'просто текст' }))).toBeNull();
   });
 });
