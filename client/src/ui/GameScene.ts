@@ -265,7 +265,11 @@ export class GameScene {
         for (let n: Container | null = t; n !== null; n = n.parent) {
           chain.push(`${n.constructor.name}${n === this.inputLayer ? '=INPUT' : ''}[${n.eventMode} ${n.width.toFixed(0)}x${n.height.toFixed(0)}@${n.x.toFixed(0)},${n.y.toFixed(0)} a=${n.alpha} ch=${n.children.length} i=${this.view.children.indexOf(n)}]`);
         }
-        return chain.join(' < ');
+        const il = this.inputLayer;
+        const b = il.getBounds();
+        const lp = il.toLocal({ x, y });
+        const extra = `IL[vis=${String(il.visible)} rend=${String(il.renderable)} wa=${il.worldAlpha} mode=${il.eventMode} b=${b.x.toFixed(0)},${b.y.toFixed(0)},${b.width.toFixed(0)}x${b.height.toFixed(0)} cp=${String(il.containsPoint(lp))} par=${il.parent === this.view} viewIn=${String(this.view.parent !== null)} viewMode=${this.view.eventMode} ic=${String(this.view.interactiveChildren)} sc=${this.app.stage.children.length}]`;
+        return `${chain.join(' < ')} ${extra}`;
       };
     }
     app.stage.on('pointermove', this.stageMove);

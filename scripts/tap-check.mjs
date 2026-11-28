@@ -53,6 +53,7 @@ try {
   await page.screenshot({ timeout: 90000, path: `${out}/real-0-menu.png` });
   await page.touchscreen.tap(195, 655);
   await page.waitForTimeout(2500);
+  note("[real] url " + page.url());
   await page.screenshot({ timeout: 90000, path: `${out}/real-1-game.png` });
   let n = 1;
   for (const [x, y] of [[195, 200], [83, 420], [195, 420], [307, 420]]) {
