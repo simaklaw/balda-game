@@ -1,0 +1,36 @@
+[touch] tap 122,165: {"pd0":1,"pd1":1,"pd2":1,"cell":"107,35 g=122,165 -> 0:1","hit":null}
+[touch] tap 195,165: {"pd0":2,"pd1":2,"pd2":2,"cell":"180,35 g=195,165 -> 0:2","hit":null}
+[touch] tap 50,238: {"pd0":3,"pd1":3,"pd2":3,"cell":"35,108 g=50,238 -> 1:0","hit":null}
+[touch] tap 267,238: {"pd0":4,"pd1":4,"pd2":4,"cell":"252,108 g=267,238 -> 1:3","hit":null}
+[touch] tap 122,382: {"pd0":5,"pd1":5,"pd2":5,"cell":"107,252 g=122,382 -> 3:1","hit":null}
+[touch] tap 195,382: {"pd0":6,"pd1":6,"pd2":6,"cell":"180,252 g=195,382 -> 3:2","hit":null}
+[mouse] tap 122,165: {"pd0":1,"pd1":1,"pd2":1,"cell":"107,35 g=122,165 -> 0:1","hit":null}
+[mouse] tap 195,165: {"pd0":2,"pd1":2,"pd2":2,"cell":"180,35 g=195,165 -> 0:2","hit":null}
+[mouse] tap 50,238: {"pd0":3,"pd1":3,"pd2":3,"cell":"35,108 g=50,238 -> 1:0","hit":null}
+[mouse] tap 267,238: {"pd0":4,"pd1":4,"pd2":4,"cell":"252,108 g=267,238 -> 1:3","hit":null}
+[mouse] tap 122,382: {"pd0":5,"pd1":5,"pd2":5,"cell":"107,252 g=122,382 -> 3:1","hit":null}
+[mouse] tap 195,382: {"pd0":6,"pd1":6,"pd2":6,"cell":"180,252 g=195,382 -> 3:2","hit":null}
+[real] сбой сценария: TimeoutError: page.screenshot: Timeout 90000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
+[touch] tap 122,165: {"pd0":1,"pd1":1,"pd2":1,"cell":"107,35 g=122,165 -> 0:1","hit":null}
+[touch] tap 195,165: {"pd0":2,"pd1":2,"pd2":2,"cell":"180,35 g=195,165 -> 0:2","hit":null}
+[touch] tap 50,238: {"pd0":3,"pd1":3,"pd2":3,"cell":"35,108 g=50,238 -> 1:0","hit":null}
+[touch] tap 267,238: {"pd0":4,"pd1":4,"pd2":4,"cell":"252,108 g=267,238 -> 1:3","hit":null}
+[touch] tap 122,382: {"pd0":5,"pd1":5,"pd2":5,"cell":"107,252 g=122,382 -> 3:1","hit":null}
+[touch] tap 195,382: {"pd0":6,"pd1":6,"pd2":6,"cell":"180,252 g=195,382 -> 3:2","hit":null}
+[mouse] tap 122,165: {"pd0":1,"pd1":1,"pd2":1,"cell":"107,35 g=122,165 -> 0:1","hit":null}
+[mouse] tap 195,165: {"pd0":2,"pd1":2,"pd2":2,"cell":"180,35 g=195,165 -> 0:2","hit":null}
+[mouse] tap 50,238: {"pd0":3,"pd1":3,"pd2":3,"cell":"35,108 g=50,238 -> 1:0","hit":null}
+[mouse] tap 267,238: {"pd0":4,"pd1":4,"pd2":4,"cell":"252,108 g=267,238 -> 1:3","hit":null}
+[mouse] tap 122,382: {"pd0":5,"pd1":5,"pd2":5,"cell":"107,252 g=122,382 -> 3:1","hit":null}
+[mouse] tap 195,382: {"pd0":6,"pd1":6,"pd2":6,"cell":"180,252 g=195,382 -> 3:2","hit":null}
+[real] сбой сценария: TimeoutError: page.screenshot: Timeout 90000ms exceeded.
+Call log:
+  - taking page screenshot
+  - waiting for fonts to load...
+  - fonts loaded
+
