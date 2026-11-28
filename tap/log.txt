@@ -1,0 +1,32 @@
+[touch] tap 122,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 195,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 50,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 267,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 122,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 195,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 122,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 195,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 50,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 267,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 122,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 195,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[real] tap 195,200: {"hit":null}
+[real] tap 83,420: {"hit":null}
+[real] tap 195,420: {"hit":null}
+[real] tap 307,420: {"hit":null}
+[touch] tap 122,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 195,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 50,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 267,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 122,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[touch] tap 195,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 122,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 195,165: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 50,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 267,238: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 122,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[mouse] tap 195,382: {"hit":"tt[static 862x1190@0,0 a=1 ch=2 i=-1]"}
+[real] tap 195,200: {"hit":null}
+[real] tap 83,420: {"hit":null}
+[real] tap 195,420: {"hit":null}
+[real] tap 307,420: {"hit":null}
