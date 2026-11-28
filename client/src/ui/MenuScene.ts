@@ -570,25 +570,38 @@ export class MenuScene {
 
     const diffW = Math.min(ROW_WIDTH, Math.floor((availW - ROW_GAP * 2) / 3));
     const timeW = Math.min(TIME_ROW_WIDTH, Math.floor((availW - ROW_GAP * 3) / 4));
-    const rowH = ultra ? 36 : 46;
-    const themeH = ultra ? 36 : 44;
-    const rulesH = ultra ? 36 : 44;
-    const leaderboardH = ultra ? 36 : 44;
-    const onlineH = ultra ? 36 : 44;
-    const playH = ultra ? 44 : 56;
-    const labelFont = Math.max(13, Math.floor(17 * s));
-    const titleFont = Math.max(30, Math.floor(56 * s));
-    const subFont = Math.max(13, Math.floor(18 * s));
-    const labelH = labelFont + 3;
-    const blockGap = ultra ? 10 : Math.round(18 * s) + 6;
-    const titleBlock = ultra ? titleFont + 4 : titleFont + 6 + subFont + Math.round(16 * s) + 8;
-    // Строка о словаре добавляет вторую строку подсказки.
-    const hintH = ultra ? 0 : this.dictInfo === '' ? 36 : 64;
+    // Три уровня сжатия: обычный → без строки-подсказки → плотный. Берём первый, где всё помещается.
+    const measure = (level: number) => {
+      const tight = ultra || level >= 2;
+      const rowH = tight ? 38 : 46;
+      const btnH = tight ? 38 : 44;
+      const playH = tight ? 46 : 56;
+      const labelFont = Math.max(13, Math.floor(17 * s));
+      const titleFont = Math.max(30, Math.floor((level >= 2 ? 44 : 56) * s));
+      const subFont = Math.max(13, Math.floor(18 * s));
+      const labelH = labelFont + 3;
+      const blockGap = ultra ? 10 : level >= 2 ? 10 : Math.round(18 * s) + 6;
+      const titleBlock = ultra ? titleFont + 4 : titleFont + 6 + subFont + Math.round(16 * s) + 8;
+      // Строка о словаре добавляет вторую строку подсказки.
+      const hintH = ultra || level >= 1 ? 0 : this.dictInfo === '' ? 36 : 64;
+      const gap = tight ? 8 : 10;
+      // Вторичные кнопки — парами по две: Тема/Звук, Правила/Рейтинг, Онлайн/Столы.
+      const totalH = 14 + titleBlock + 3 * (labelH + rowH + blockGap) + hintH + 3 * (btnH + gap) + 2 + playH;
+      return { rowH, btnH, playH, labelFont, titleFont, subFont, labelH, blockGap, titleBlock, hintH, gap, totalH };
+    };
+    let level = 0;
+    while (level < 2 && measure(level).totalH > availH) level++;
+    const m = measure(level);
+    const { rowH, btnH, playH, labelFont, titleFont, subFont, labelH, blockGap, hintH, gap, totalH } = m;
+    const themeH = btnH;
+    const rulesH = btnH;
+    const leaderboardH = btnH;
+    const onlineH = btnH;
 
     this.title.setSize(titleFont);
     this.subtitle.style.fontSize = subFont;
     this.subtitle.visible = !ultra;
-    this.hint.visible = !ultra;
+    this.hint.visible = !ultra && hintH > 0;
     for (const label of [this.diffLabel, this.sizeLabel, this.timeLabel]) {
       label.style.fontSize = labelFont;
     }
@@ -606,22 +619,6 @@ export class MenuScene {
     this.btnTables.setHeight(onlineH);
     this.btnPlay.setHeight(playH);
 
-    const totalH =
-      14 +
-      titleBlock +
-      3 * (labelH + rowH + blockGap) +
-      hintH +
-      themeH +
-      10 +
-      rulesH +
-      10 +
-      leaderboardH +
-      10 +
-      onlineH +
-      10 +
-      onlineH +
-      12 +
-      playH;
     let y = insets.top + 14 + Math.max(0, Math.floor((availH - totalH) / 2));
 
     this.title.position.set(width / 2, y + titleFont / 2);
@@ -644,28 +641,24 @@ export class MenuScene {
     this.layoutRow(this.timeButtons, timeW, y);
     y += rowH + blockGap;
 
-    if (!ultra) {
+    if (!ultra && hintH > 0) {
       this.hint.position.set(width / 2, y + 2);
     }
     y += hintH;
-    const halfW = Math.min(94, Math.floor((availW - ROW_GAP) / 2));
-    this.btnTheme.setWidth(halfW);
-    this.btnSound.setWidth(halfW);
-    this.btnTheme.position.set(Math.floor((width - (halfW * 2 + ROW_GAP)) / 2), y);
-    this.btnSound.position.set(Math.floor((width - (halfW * 2 + ROW_GAP)) / 2) + halfW + ROW_GAP, y);
-    y += themeH + 10;
-    this.btnRules.setWidth(200);
-    this.btnRules.position.set((width - 200) / 2, y);
-    y += rulesH + 10;
-    this.btnLeaderboard.setWidth(200);
-    this.btnLeaderboard.position.set((width - 200) / 2, y);
-    y += leaderboardH + 10;
-    this.btnOnline.setWidth(220);
-    this.btnOnline.position.set((width - 220) / 2, y);
-    y += onlineH + 10;
-    this.btnTables.setWidth(220);
-    this.btnTables.position.set((width - 220) / 2, y);
-    y += onlineH + 12;
+    const pairW = Math.min(150, Math.floor((availW - ROW_GAP) / 2));
+    const pairX = Math.floor((width - (pairW * 2 + ROW_GAP)) / 2);
+    const placePair = (left: Button, right: Button, rowY: number): void => {
+      left.setWidth(pairW);
+      right.setWidth(pairW);
+      left.position.set(pairX, rowY);
+      right.position.set(pairX + pairW + ROW_GAP, rowY);
+    };
+    placePair(this.btnTheme, this.btnSound, y);
+    y += btnH + gap;
+    placePair(this.btnRules, this.btnLeaderboard, y);
+    y += btnH + gap;
+    placePair(this.btnOnline, this.btnTables, y);
+    y += btnH + gap + 2;
     this.btnPlay.setWidth(220);
     this.btnPlay.position.set((width - 220) / 2, y);
   }
