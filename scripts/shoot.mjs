@@ -19,15 +19,18 @@ const viewports = {
   '1280': { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
   // Реальный телефон с панелями браузера: меню обязано помещаться (регресс «Столы под кнопками»).
   '390x700': { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, menuOnly: true },
+  // Телефон в альбомной ориентации: партия и итог.
+  '844x390': { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, landscapeOnly: true },
 };
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 const jobs = [];
 for (const [vp, opts] of Object.entries(viewports)) {
   if (quick && vp !== '390') continue;
-  const { menuOnly, ...ctxOpts } = opts;
+  const { menuOnly, landscapeOnly, ...ctxOpts } = opts;
   for (const [theme, screen, state] of chosen) {
     if (menuOnly && !(screen === 'menu' && theme === 'night')) continue;
+    if (landscapeOnly && !(screen === 'game' && theme === 'night' && (state === 'idle' || state === 'over' || state === 'word'))) continue;
     jobs.push({ vp, opts: ctxOpts, theme, screen, state });
   }
 }
