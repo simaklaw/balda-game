@@ -261,7 +261,11 @@ export class GameScene {
       (window as unknown as Record<string, unknown>).__hit = (x: number, y: number): string => {
         const t = app.renderer.events.rootBoundary.hitTest(x, y);
         if (t === null) return 'null';
-        return `${t.constructor.name}${t === this.inputLayer ? '=inputLayer' : ''} vis=${String(t.visible)}`;
+        const chain: string[] = [];
+        for (let n: Container | null = t; n !== null; n = n.parent) {
+          chain.push(`${n.constructor.name}${n === this.inputLayer ? '=INPUT' : ''}[${n.eventMode} ${n.width.toFixed(0)}x${n.height.toFixed(0)}@${n.x.toFixed(0)},${n.y.toFixed(0)} a=${n.alpha} ch=${n.children.length} i=${this.view.children.indexOf(n)}]`);
+        }
+        return chain.join(' < ');
       };
     }
     app.stage.on('pointermove', this.stageMove);
