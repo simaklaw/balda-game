@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
 import type { CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
@@ -71,7 +71,6 @@ export class OnlineGameScene {
   private state: RoomState;
   private readonly board: StateBoard;
   private readonly selection: SelectionModel;
-  private readonly inputLayer: Graphics;
   private readonly hud: HudView;
   private readonly boardView: BoardView;
   private readonly timerText: Text;
@@ -125,10 +124,9 @@ export class OnlineGameScene {
       onClose: () => this.scheduleReconnect(),
     });
 
-    this.inputLayer = new Graphics();
-    this.inputLayer.eventMode = 'static';
-    this.inputLayer.cursor = 'pointer';
-    this.view.addChild(this.inputLayer);
+    // Касания по свободному месту принимает сама сцена (hitArea во весь экран).
+    this.view.eventMode = 'static';
+    this.view.hitArea = new Rectangle(0, 0, app.screen.width, app.screen.height);
 
     const insets = safeInsets();
     const initialLayout = computeGameLayout({
@@ -211,7 +209,9 @@ export class OnlineGameScene {
 
     this.layout();
 
-    this.inputLayer.on('pointerdown', (e) => this.onPointerDown(e));
+    this.view.on('pointerdown', (e) => {
+      if (e.target === this.view) this.onPointerDown(e);
+    });
     app.stage.on('pointermove', this.stageMove);
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
@@ -224,8 +224,7 @@ export class OnlineGameScene {
     const insets = safeInsets();
     const width = this.app.screen.width;
     const height = this.app.screen.height;
-    this.inputLayer.clear();
-    this.inputLayer.rect(0, 0, width, height).fill({ color: 0xffffff, alpha: 0 });
+    this.view.hitArea = new Rectangle(0, 0, width, height);
     const layout = computeGameLayout({
       width,
       height,

@@ -1,5 +1,5 @@
 import { announce, mapKey } from '../a11y';
-import { Application, Container, FederatedPointerEvent, Graphics, Text } from 'pixi.js';
+import { Application, Container, FederatedPointerEvent, Graphics, Rectangle, Text } from 'pixi.js';
 import type { Texture } from 'pixi.js';
 import type { CellPos, Dawg, Difficulty, MoveErrorCode } from '@balda/shared';
 import { defaultConfigFor, findAiMove, pickStartWord } from '@balda/shared';
@@ -101,6 +101,8 @@ function formatClock(ms: number): string {
 }
 
 /** Экран партии: поле, кастомная клавиатура, drag-to-select, часы, история ходов. */
+const DBG = typeof location !== 'undefined' && location.search.includes('dbg');
+
 export class GameScene {
   readonly view = new Container();
   private readonly app: Application;
@@ -109,7 +111,6 @@ export class GameScene {
   private readonly controller: LocalGameController;
   private readonly selection: SelectionModel;
   private readonly timer: TimerModel;
-  private readonly inputLayer: Graphics;
   private readonly hud: HudView;
   private readonly boardView: BoardView;
   private readonly timerText: Text;
@@ -159,11 +160,10 @@ export class GameScene {
     this.timer = new TimerModel(TIME_PRESETS[options.timeControl]);
 
     const insets = safeInsets();
-    this.inputLayer = new Graphics()
-      .rect(0, 0, app.screen.width, app.screen.height)
-      .fill({ color: 0xffffff, alpha: 0 });
-    this.inputLayer.eventMode = 'static';
-    this.view.addChild(this.inputLayer);
+    // Приём касаний по свободному месту: сама сцена с hitArea во весь экран.
+    // (Прозрачный Graphics с alpha 0 в Pixi v8 касания не принимал — поле «молчало».)
+    this.view.eventMode = 'static';
+    this.view.hitArea = new Rectangle(0, 0, app.screen.width, app.screen.height);
 
     this.hud = new HudView(app.screen.width, { human: options.playerName ?? 'Вы', opponent: 'Бот' });
     if (options.playerAvatar !== undefined && options.playerAvatar !== null) this.hud.setAvatar(0, options.playerAvatar);
@@ -254,7 +254,9 @@ export class GameScene {
 
     this.layout();
 
-    this.inputLayer.on('pointerdown', (e: FederatedPointerEvent) => this.onPointerDown(e));
+    this.view.on('pointerdown', (e: FederatedPointerEvent) => {
+      if (e.target === this.view) this.onPointerDown(e);
+    });
     app.stage.on('pointermove', this.stageMove);
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
@@ -275,8 +277,7 @@ export class GameScene {
     const insets = safeInsets();
     const width = this.app.screen.width;
     const height = this.app.screen.height;
-    this.inputLayer.clear();
-    this.inputLayer.rect(0, 0, width, height).fill({ color: 0xffffff, alpha: 0 });
+    this.view.hitArea = new Rectangle(0, 0, width, height);
     const layout = computeGameLayout({
       width,
       height,
@@ -371,10 +372,20 @@ export class GameScene {
   }
 
   private onPointerDown(e: FederatedPointerEvent): void {
+    const dbg = (k: string): void => {
+      if (DBG) (window as unknown as Record<string, unknown>)[k] = (((window as unknown as Record<string, number>)[k]) ?? 0) + 1;
+    };
+    dbg('__pd0');
     if (this.cancelPendingMove()) return;
-    if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) return;
+    dbg('__pd1');
+    if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) {
+      if (DBG) (window as unknown as Record<string, unknown>).__pdGuard = `human=${String(this.controller.isHumanTurn)} ai=${String(this.aiThinking)} hist=${String(this.historyOpen)}`;
+      return;
+    }
+    dbg('__pd2');
     const local = this.boardView.toLocal(e.global);
     const cell = this.boardView.cellAt(local.x, local.y);
+    if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `${local.x.toFixed(0)},${local.y.toFixed(0)} g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (cell === null) return;
     this.dragActive = true;
     const phase = this.selection.snapshot.phase;

@@ -1,0 +1,30 @@
+# Ручная проверка ввода в браузере: git push origin <ветка>:tap-<имя> (новое имя каждый раз) → кадры коммитятся обратно.
+name: tap
+on:
+  push:
+    branches: ['tap-*']
+permissions:
+  contents: write
+jobs:
+  tap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: rm -rf tap && mkdir tap
+      - run: npm ci
+      - run: cd client && NODE_ENV=development npx vite build
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          (cd client/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
+          sleep 2
+          node scripts/tap-check.mjs tap > tap/log.txt 2>&1 || true
+      - if: always()
+        run: |
+          git config user.name github-actions
+          git config user.email actions@users.noreply.github.com
+          git add -f tap
+          git commit -m "tap" || exit 0
+          git push origin HEAD:${{ github.ref_name }}
