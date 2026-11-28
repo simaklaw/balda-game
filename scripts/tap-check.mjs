@@ -1,3 +1,4 @@
+/* global window */
 // Проверка ввода: касание клетки на «телефоне» и клик мышью должны открывать клавиатуру букв.
 // Кадры до/после складываются в tap/. Запуск: node scripts/tap-check.mjs tap
 import { chromium } from 'playwright';
