@@ -13,7 +13,7 @@ const CACHE_PREFIX = 'balda.def.';
 const FETCH_TIMEOUT_MS = 4000;
 const MAX_LOCAL_DEFINITIONS = 8;
 const MAX_WIKTIONARY_DEFINITIONS = 4;
-const MAX_DEFINITION_LENGTH = 200;
+const MAX_DEFINITION_LENGTH = 900;
 const LOCAL_DICTIONARY_PATH = 'dict/definitions.json';
 
 type LocalDictionary = Record<string, string[]>;

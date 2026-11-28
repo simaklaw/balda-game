@@ -158,9 +158,9 @@ describe('Game', () => {
     expect(game.winner).toBe(0);
   });
 
-  it('минимальная длина слова зависит от размера поля', () => {
+  it('минимальная длина слова — 3 буквы на любом поле', () => {
     expect(minWordLengthFor(3)).toBe(3);
-    expect(minWordLengthFor(5)).toBe(4);
-    expect(minWordLengthFor(7)).toBe(4);
+    expect(minWordLengthFor(5)).toBe(3);
+    expect(minWordLengthFor(7)).toBe(3);
   });
 });

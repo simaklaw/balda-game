@@ -1,4 +1,4 @@
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import type { MoveHistoryEntry } from '@balda/shared';
 import { lookupWord } from '../dict/definitions';
@@ -16,7 +16,7 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   overlay.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.85 }));
   const panelWidth = Math.min(360, width - 40);
   const panelX = Math.floor((width - panelWidth) / 2);
-  const panelY = Math.max(48 + insets.top, Math.floor((height - 240) / 2));
+  const maxPanelHeight = height - insets.top - 96;
   const panel = new Graphics();
   overlay.addChild(panel);
   const title = new Text({
@@ -24,8 +24,13 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
     style: { fontFamily: UI_FONT, fontSize: 24, fill: palette().text },
   });
   title.anchor.set(0.5);
-  title.position.set(width / 2, panelY + 40);
   overlay.addChild(title);
+
+  // Текст толкования в окне с прокруткой: тянуть пальцем / колесо мыши.
+  const viewport = new Container();
+  viewport.eventMode = 'static';
+  const viewMask = new Graphics();
+  const content = new Container();
   const body = new Text({
     text: '',
     style: {
@@ -33,25 +38,18 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
       fontSize: 15,
       fill: palette().text,
       wordWrap: true,
-      wordWrapWidth: panelWidth - 40,
+      wordWrapWidth: panelWidth - 52,
       lineHeight: 21,
     },
   });
-  body.anchor.set(0.5, 0);
-  body.position.set(width / 2, panelY + 72);
-  overlay.addChild(body);
-  const source = new Text({
-    text: 'Источник: Викисловарь · CC BY-SA 4.0 ↗',
-    style: { fontFamily: UI_FONT, fontSize: 11, fill: palette().textDim },
-  });
-  source.anchor.set(0.5);
-  source.eventMode = 'static';
-  source.cursor = 'pointer';
-  let sourceUrl = 'https://ru.wiktionary.org/wiki/' + encodeURIComponent(word);
-  source.on('pointertap', () => {
-    window.open(sourceUrl, '_blank', 'noopener,noreferrer');
-  });
-  overlay.addChild(source);
+  content.addChild(body);
+  viewport.addChild(content);
+  viewport.addChild(viewMask);
+  content.mask = viewMask;
+  const bar = new Graphics();
+  viewport.addChild(bar);
+  overlay.addChild(viewport);
+
   const btnClose = new Button({
     caption: 'Закрыть',
     sfx: 'back',
@@ -66,33 +64,68 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   overlay.addChild(btnClose);
   parent.addChild(overlay);
 
-  const maxPanelHeight = height - insets.top - 96;
+  let viewH = 0;
+  let scrollY = 0;
+  const maxScroll = (): number => Math.max(0, Math.ceil(body.height) - viewH);
+  const applyScroll = (): void => {
+    scrollY = Math.min(maxScroll(), Math.max(0, scrollY));
+    content.y = -scrollY;
+    bar.clear();
+    const total = Math.ceil(body.height);
+    if (total > viewH && viewH > 0) {
+      const h = Math.max(24, (viewH * viewH) / total);
+      const y = (scrollY / (total - viewH)) * (viewH - h);
+      bar.roundRect(panelWidth - 40, y, 3, h, 1.5).fill({ color: palette().textDim, alpha: 0.7 });
+    }
+  };
+  let dragY: number | null = null;
+  viewport.on('pointerdown', (e) => {
+    dragY = e.global.y;
+  });
+  viewport.on('globalpointermove', (e) => {
+    if (dragY === null) return;
+    scrollY -= e.global.y - dragY;
+    dragY = e.global.y;
+    applyScroll();
+  });
+  const endDrag = (): void => {
+    dragY = null;
+  };
+  viewport.on('pointerup', endDrag);
+  viewport.on('pointerupoutside', endDrag);
+  viewport.on('wheel', (e) => {
+    scrollY += e.deltaY;
+    applyScroll();
+  });
+
   const render = (text: string): void => {
     if (body.destroyed) return;
     body.text = text;
     const need = Math.min(Math.max(240, 72 + Math.ceil(body.height) + 76), maxPanelHeight);
+    const panelY = Math.max(48 + insets.top, Math.floor((height - need) / 2));
     panel.clear();
     panel
       .roundRect(panelX, panelY, panelWidth, need, 16)
       .fill({ color: palette().panel })
       .stroke({ width: 2, color: palette().panelBorder });
-    source.position.set(width / 2, panelY + need - 70);
-    btnClose.position.set(panelX + 15, panelY + need - 52);
+    title.position.set(width / 2, panelY + 40);
+    viewH = need - 72 - 66;
+    viewport.position.set(panelX + 20, panelY + 72);
+    viewport.hitArea = new Rectangle(0, 0, panelWidth - 40, viewH);
+    viewMask.clear();
+    viewMask.rect(0, 0, panelWidth - 40, viewH).fill({ color: 0xffffff });
+    body.position.set(0, 0);
+    scrollY = 0;
+    applyScroll();
+    btnClose.position.set(panelX + 15, panelY + need - 56);
   };
   render('Ищем локальное толкование…');
   void lookupWord(word)
     .then((definition) => {
       if (body.destroyed) return;
       if (definition === null) {
-        render('Определение не найдено.\nПроверьте подключение или откройте статью Викисловаря.');
+        render('Определение не найдено.\nПроверьте подключение к интернету.');
         return;
-      }
-      if (definition.source === 'efremova') {
-        source.text = 'Источник: Ефремова · Harrix/Russian-Nouns ↗';
-        sourceUrl = 'https://github.com/Harrix/Russian-Nouns';
-      } else {
-        source.text = 'Источник: Викисловарь · CC BY-SA 4.0 ↗';
-        sourceUrl = 'https://ru.wiktionary.org/wiki/' + encodeURIComponent(word);
       }
       render(definition.definitions.map((item, index) => index + 1 + '. ' + item).join('\n'));
     })

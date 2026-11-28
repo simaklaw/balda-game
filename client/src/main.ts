@@ -73,6 +73,15 @@ async function bootstrap(): Promise<void> {
       last = { ...renderStats };
     }, 1000);
   }
+  // Тема: пока игрок не выбрал сам, следуем теме устройства (светлая/тёмная).
+  let themeExplicit = false;
+  const systemTheme = (): 'light' | 'dark' => {
+    try {
+      return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  };
   // Шрифты грузятся параллельно с инициализацией платформы.
   const fontsReady = loadFonts();
   const adapter = await createAdapter();
@@ -80,9 +89,10 @@ async function bootstrap(): Promise<void> {
 
   try {
     const saved = shot !== null ? (shot.theme === 'day' ? 'light' : 'dark') : await adapter.storage.get('balda.theme');
-    setTheme(saved === 'light' ? 'light' : 'dark');
+    themeExplicit = saved === 'light' || saved === 'dark';
+    setTheme(themeExplicit ? (saved === 'light' ? 'light' : 'dark') : systemTheme());
   } catch {
-    setTheme('dark');
+    setTheme(systemTheme());
   }
 
   const perfConfig = getPerformanceConfig();
@@ -322,6 +332,15 @@ async function bootstrap(): Promise<void> {
     },
   };
 
+  // Смена темы устройства в меню применяется сразу, посреди партии — после неё.
+  try {
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if (!themeExplicit && scene instanceof MenuScene) showMenu();
+    });
+  } catch {
+    /* старый браузер: тема определится при следующем показе меню */
+  }
+
   const startGame = (options: GameSceneOptions): void => {
     setScene(
       new GameScene(app, options, {
@@ -465,7 +484,16 @@ async function bootstrap(): Promise<void> {
     );
   };
 
+  const syncSystemTheme = (): void => {
+    if (themeExplicit || systemTheme() === themeKind()) return;
+    setTheme(systemTheme());
+    app.renderer.background.color = palette().bg;
+    drawBackdrop();
+    document.body.style.background = cssBackground();
+    document.documentElement.style.background = cssBackground();
+  };
   const showMenu = (): void => {
+    syncSystemTheme();
     void (async () => {
       let leaderboard: LeaderboardEntry[] = [];
       try {
@@ -511,6 +539,7 @@ async function bootstrap(): Promise<void> {
               drawBackdrop();
               document.body.style.background = cssBackground();
   document.documentElement.style.background = cssBackground();
+              themeExplicit = true;
               void adapter.storage.set('balda.theme', themeKind());
               showMenu();
             },

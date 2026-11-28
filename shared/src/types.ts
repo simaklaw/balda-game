@@ -16,9 +16,9 @@ export interface GameConfig {
   maxSkipsInRow: number;
 }
 
-/** Минимальная длина слова зависит от размера поля: на 3×3 слов из 4 букв почти нет. */
-export function minWordLengthFor(boardSize: 3 | 5 | 7): number {
-  return boardSize === 3 ? 3 : 4;
+/** Минимальная длина слова: везде от 3 букв (на любом поле, в игре с ботом и онлайн). */
+export function minWordLengthFor(_boardSize: 3 | 5 | 7): number {
+  return 3;
 }
 
 /** Конфигурация по умолчанию для поля данного размера. */

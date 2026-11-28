@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
-import type { CellPos } from '@balda/shared';
+import { minWordLengthFor, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
 import type { GameNet } from '../net/GameNet';
@@ -15,10 +15,9 @@ import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { shouldReduceMotion } from '../perf';
-import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
-import { letterSalute } from './salute';
-import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
+import { buildResultCard } from './ResultCard';
+import { UI_FONT, palette } from '../theme';
 
 export interface OnlineGameSceneCallbacks {
   onMenu: () => void;
@@ -115,7 +114,7 @@ export class OnlineGameScene {
     this.historyLen = initialState.history.length;
     this.selection = new SelectionModel(
       this.board,
-      initialState.size === 3 ? 3 : 4,
+      minWordLengthFor(initialState.size as 3 | 5 | 7),
       false,
     );
 
@@ -529,80 +528,30 @@ export class OnlineGameScene {
     this.gameOverShown = true;
     const you = this.state.you;
     sound.play(msg.winner === null ? 'draw' : msg.winner === you ? 'win' : 'lose');
-    if (msg.winner !== null && msg.winner === you) {
-      const word = bestWord(this.state.history, you);
-      setTimeout(() => {
-        if (this.destroyed) return;
-        letterSalute(this.view, this.app.screen.width, this.app.screen.height, word, this.boardCellSize);
-      }, 320);
-    }
     const winner = msg.winner;
     const over = gameOverText(winner === null ? null : winner === you ? 0 : 1, msg.reason);
-    const titleColor =
-      over.tone === 'success' ? palette().success : over.tone === 'danger' ? palette().danger : palette().text;
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
-    const overlay = new Container();
-    const dim = new Graphics();
-    dim.rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.55 });
-    overlay.addChild(dim);
-    const panelWidth = Math.min(320, width - 32);
-    const panelHeight = 220;
-    const panelX = (width - panelWidth) / 2;
-    const panelY = (height - panelHeight) / 2;
-    const panel = new Graphics();
-    panel.roundRect(panelX, panelY, panelWidth, panelHeight, 16).fill({ color: palette().panel });
-    overlay.addChild(panel);
-    const title = new ScrambleText(
-      {
-        text: over.title,
-        fontFamily: DISPLAY_FONT,
-        italic: true,
-        fontSize: 30,
-        maxWidth: panelWidth - 28,
-        color: titleColor,
-        dimColor: palette().textDim,
-        caretColor: titleColor,
-      },
-      this.app.ticker,
-    );
-    title.position.set(width / 2, panelY + 44);
-    overlay.addChild(title);
     const score = msg.scores[you] ?? 0;
     const opponentScore = msg.scores[you === 0 ? 1 : 0] ?? 0;
     const rating = msg.deltaRating[you] ?? 0;
     const chips = msg.deltaChips[you] ?? 0;
-    const details = new Text({
-      text:
-        score + ' : ' + opponentScore +
-        '\nРейтинг: ' + (rating >= 0 ? '+' : '') + rating +
-        (chips > 0 ? '  ·  +' + chips + ' фишек' : ''),
-      style: { fontFamily: UI_FONT, fontSize: 18, fill: palette().textDim, align: 'center', lineHeight: 26 },
+    const bw = bestWord(this.state.history, you);
+    const bestEntry = this.state.history.filter((h) => h.player === you && h.word === bw)[0];
+    const money = [over.reason, 'Рейтинг ' + (rating >= 0 ? '+' : '') + rating, chips > 0 ? '+' + chips + ' фишек' : '']
+      .filter((x) => x !== '')
+      .join(' · ');
+    const overlay = buildResultCard({
+      headline: over.headline,
+      tone: over.tone,
+      scores: [score, opponentScore],
+      names: ['Вы', 'Соперник'],
+      note: money,
+      best: bw !== '' && bestEntry !== undefined ? { word: bw, points: bestEntry.points } : null,
+      buttons: [{ caption: 'В меню', sfx: 'back', primary: true, onTap: () => setTimeout(() => this.callbacks.onMenu(), 0) }],
+      width: this.app.screen.width,
+      height: this.app.screen.height,
+      topInset: safeInsets().top,
+      ticker: this.app.ticker,
     });
-    details.anchor.set(0.5, 0);
-    details.position.set(width / 2, panelY + 84);
-    overlay.addChild(details);
-    if (over.reason !== '') {
-      const reason = new Text({
-        text: over.reason,
-        style: { fontFamily: UI_FONT, fontSize: 14, fill: palette().textDim },
-      });
-      reason.anchor.set(0.5);
-      reason.position.set(width / 2, panelY + 140);
-      overlay.addChild(reason);
-    }
-    const btnMenu = new Button({
-      caption: 'В меню',
-      sfx: 'back',
-      width: panelWidth - 44,
-      height: 48,
-      fontSize: 20,
-      onTap: () => {
-        setTimeout(() => this.callbacks.onMenu(), 0);
-      },
-    });
-    btnMenu.position.set(panelX + 22, panelY + 160);
-    overlay.addChild(btnMenu);
     this.gameOverOverlay = overlay;
     this.view.addChild(overlay);
   }

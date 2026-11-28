@@ -22,11 +22,10 @@ import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
 import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
-import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
-import { letterSalute } from './salute';
+import { buildResultCard } from './ResultCard';
 import { transferChips } from './chips';
-import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
+import { UI_FONT, palette } from '../theme';
 import { shouldReduceMotion } from '../perf';
 
 export interface GameSceneOptions {
@@ -968,13 +967,6 @@ export class GameScene {
           transferChips(this.view, toLayer(lose), toLayer(win), Math.abs(me - bot), (landed) => this.hud.setMargin(win, landed));
         }, 300);
       }
-      if (me > bot) {
-        const word = bestWord(this.controller.game.history, 0);
-        setTimeout(() => {
-          if (this.destroyed) return;
-          letterSalute(this.view, this.app.screen.width, this.app.screen.height, word, this.boardCellSize);
-        }, 320);
-      }
     }
     this.timer.stop();
     // Результат фиксируется один раз, до показа оверлея (для локального рейтинга).
@@ -985,86 +977,26 @@ export class GameScene {
 
   /** Оверлей конца партии; вызывается также из layout() при повороте экрана. */
   private buildGameOverOverlay(): void {
-    const insets = safeInsets();
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
-    const overlay = new Container();
-    overlay.eventMode = 'static';
-    overlay.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.75 }));
-    const panelWidth = Math.min(340, width - 40);
-    const panelHeight = 280;
-    const panelX = Math.floor((width - panelWidth) / 2);
-    const panelY = Math.max(48 + insets.top, Math.floor((height - panelHeight) / 2));
-    overlay.addChild(
-      new Graphics()
-        .roundRect(panelX, panelY, panelWidth, panelHeight, 16)
-        .fill({ color: palette().panel })
-        .stroke({ width: 2, color: palette().panelBorder }),
-    );
     const game = this.controller.game;
-    const human = game.players[0]!.score;
-    const ai = game.players[1]!.score;
     const over = gameOverText(game.winner, game.endReason);
-    const titleColor =
-      over.tone === 'success' ? palette().success : over.tone === 'danger' ? palette().danger : palette().text;
-    const titleText = new ScrambleText(
-      {
-        text: over.title,
-        fontFamily: DISPLAY_FONT,
-        italic: true,
-        fontSize: 32,
-        maxWidth: panelWidth - 28,
-        color: titleColor,
-        dimColor: palette().textDim,
-        caretColor: titleColor,
-      },
-      this.app.ticker,
-    );
-    titleText.position.set(width / 2, panelY + 60);
-    overlay.addChild(titleText);
-    const scoreText = new Text({
-      text: human + ' : ' + ai,
-      style: { fontFamily: UI_FONT, fontSize: 28, fill: palette().text },
+    const bw = bestWord(game.history, 0);
+    const bestEntry = game.history.filter((h) => h.player === 0 && h.word === bw)[0];
+    const overlay = buildResultCard({
+      headline: over.headline,
+      tone: over.tone,
+      scores: [game.players[0]!.score, game.players[1]!.score],
+      names: ['Вы', 'Бот'],
+      note: [over.reason, this.resultNote ?? ''].filter((x) => x !== '').join(' · '),
+      best: bw !== '' && bestEntry !== undefined ? { word: bw, points: bestEntry.points } : null,
+      buttons: [
+        { caption: 'Ещё раз', sfx: 'play', primary: true, onTap: () => setTimeout(() => this.callbacks.onRestart(this.options), 0) },
+        { caption: 'Меню', sfx: 'back', primary: false, onTap: () => setTimeout(() => this.callbacks.onMenu(), 0) },
+      ],
+      width: this.app.screen.width,
+      height: this.app.screen.height,
+      topInset: safeInsets().top,
+      ticker: this.app.ticker,
     });
-    scoreText.anchor.set(0.5);
-    scoreText.position.set(width / 2, panelY + 104);
-    overlay.addChild(scoreText);
-    const subline = [over.reason, this.resultNote ?? ''].filter((s) => s !== '').join(' · ');
-    if (subline !== '') {
-      const reason = new Text({
-        text: subline,
-        style: { fontFamily: UI_FONT, fontSize: 15, fill: palette().textDim },
-      });
-      reason.anchor.set(0.5);
-      reason.position.set(width / 2, panelY + 134);
-      overlay.addChild(reason);
-    }
-    const buttonWidth = panelWidth - 30;
-    const btnAgain = new Button({
-      caption: 'Ещё раз',
-      sfx: 'play',
-      width: buttonWidth,
-      height: 48,
-      fontSize: 20,
-      onTap: () => {
-        setTimeout(() => this.callbacks.onRestart(this.options), 0);
-      },
-    });
-    btnAgain.position.set(panelX + 15, panelY + 156);
-    overlay.addChild(btnAgain);
-    const btnMenu = new Button({
-      caption: 'Меню',
-      sfx: 'back',
-      width: buttonWidth,
-      height: 48,
-      fontSize: 20,
-      color: palette().panel,
-      onTap: () => {
-        setTimeout(() => this.callbacks.onMenu(), 0);
-      },
-    });
-    btnMenu.position.set(panelX + 15, panelY + 212);
-    overlay.addChild(btnMenu);
     this.gameOverOverlay = overlay;
     this.view.addChild(overlay);
   }
