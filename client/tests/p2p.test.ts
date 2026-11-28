@@ -3,6 +3,7 @@ import { Dawg } from '@balda/shared';
 import type { GameConfig } from '@balda/shared';
 import { decodeSignal, encodeSignal } from '../src/net/p2p/codec';
 import { HostGame } from '../src/net/p2p/hostGame';
+import { candidateSummary } from '../src/net/p2p/link';
 import type { ServerMessage } from '../src/net/protocol';
 
 describe('код связи', () => {
@@ -82,5 +83,19 @@ describe('партия с другом у хоста', () => {
     g.hostNet.send({ type: 'pass' });
     g.onGuestGone();
     expect(toGuest.length).toBe(n);
+  });
+});
+
+
+describe('сводка маршрутов', () => {
+  it('считает кандидатов по типам', () => {
+    const sdp = [
+      'a=candidate:1 1 udp 2122260223 192.168.0.5 5000 typ host',
+      'a=candidate:2 1 udp 1686052607 85.1.2.3 5000 typ srflx raddr 192.168.0.5 rport 5000',
+      'a=candidate:3 1 udp 41885439 5.6.7.8 49000 typ relay raddr 85.1.2.3 rport 5000',
+      'a=candidate:4 1 tcp 1518280447 192.168.0.5 9 typ host tcptype active',
+    ].join('\r\n');
+    expect(candidateSummary(sdp)).toEqual({ host: 2, srflx: 1, relay: 1 });
+    expect(candidateSummary('')).toEqual({ host: 0, srflx: 0, relay: 0 });
   });
 });

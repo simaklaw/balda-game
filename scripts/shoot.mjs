@@ -17,13 +17,19 @@ const chosen = only ? scenes.filter((x) => x.join('-') === only) : scenes;
 const viewports = {
   '390': { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   '1280': { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
+  // Реальный телефон с панелями браузера: меню обязано помещаться (регресс «Столы под кнопками»).
+  '390x700': { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, menuOnly: true },
 };
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
 const jobs = [];
 for (const [vp, opts] of Object.entries(viewports)) {
   if (quick && vp !== '390') continue;
-  for (const [theme, screen, state] of chosen) jobs.push({ vp, opts, theme, screen, state });
+  const { menuOnly, ...ctxOpts } = opts;
+  for (const [theme, screen, state] of chosen) {
+    if (menuOnly && !(screen === 'menu' && theme === 'night')) continue;
+    jobs.push({ vp, opts: ctxOpts, theme, screen, state });
+  }
 }
 const contexts = new Map();
 const ctxFor = async (vp, opts) => {
