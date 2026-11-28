@@ -131,7 +131,7 @@ class SoundEngine {
         pre.connect(this.reverb);
         this.reverb.connect(wet).connect(this.master);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     } catch {
       this.ctx = null;
     }
@@ -246,7 +246,11 @@ class SoundEngine {
     if (!this.prefs.enabled || this.prefs.volume <= 0) return;
     if (this.ctx === null) this.unlock();
     const ctx = this.ctx;
-    if (ctx === null || ctx.state !== 'running') return;
+    if (ctx === null) return;
+    if (ctx.state !== 'running') {
+      void ctx.resume().catch(() => undefined);
+      return;
+    }
     // Антиспам: один и тот же сигнал не чаще, чем раз в 35 мс.
     const now = performance.now();
     if (now - (this.lastPlayed.get(name) ?? -1e9) < 35) return;
@@ -368,6 +372,12 @@ export function installAudioUnlock(target: Window = window): void {
   const handler = (): void => {
     sound.unlock();
   };
-  target.addEventListener('pointerdown', handler, { once: false, passive: true });
-  target.addEventListener('keydown', handler, { passive: true });
+  // На телефонах жестом считается отпускание (touchend/click), а не касание: на pointerdown
+  // Chrome оставляет контекст «suspended», и звука нет. Ловим все варианты и возвращение на вкладку.
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+    target.addEventListener(type, handler, { passive: true });
+  }
+  target.document?.addEventListener('visibilitychange', () => {
+    if (!target.document.hidden) sound.unlock();
+  });
 }

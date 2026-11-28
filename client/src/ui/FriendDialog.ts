@@ -1,5 +1,5 @@
 import { createGuestLink, createHostLink, p2pSupported } from '../net/p2p/link';
-import type { Link } from '../net/p2p/link';
+import { startFastGuest, startFastHost } from '../net/p2p/fast';
 import type { GameNet } from '../net/GameNet';
 import type { RoomState } from '../net/protocol';
 import type { Dawg } from '@balda/shared';
@@ -31,8 +31,9 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
   card.style.cssText = `width:min(420px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:16px;border-radius:12px;background:${css(p.panel)};border:1px solid ${css(p.panelBorder)};color:${css(p.text)};font:15px/1.4 system-ui,sans-serif;user-select:text;-webkit-user-select:text;touch-action:pan-y;`;
   root.appendChild(card);
 
-  let link: Link | null = null;
+  let link: { close(): void } | null = null;
   let role: 'host' | 'guest' = 'host';
+  let mode: 'fast' | 'manual' = 'fast';
   let closed = false;
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, css0 = '', text = ''): HTMLElementTagNameMap[K] => {
@@ -47,7 +48,11 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
   const labelCss = `margin:10px 0 0;color:${css(p.textDim)};font-size:14px;`;
 
   const title = el('div', 'font:700 18px system-ui,sans-serif;margin-bottom:4px;', 'Игра с другом');
-  const hint = el('div', `color:${css(p.textDim)};font-size:13px;margin-bottom:8px;`, 'Без сервера: обменяйтесь двумя кодами через любой мессенджер. Тестовый режим, без ставок.');
+  const hint = el('div', `color:${css(p.textDim)};font-size:13px;margin-bottom:8px;`, 'Тестовый режим, без ставок. «Быстро»: хост создаёт комнату, друг вводит короткий код. «Вручную»: два длинных кода через мессенджер.');
+  const modes = el('div', 'display:flex;gap:8px;margin-bottom:4px;');
+  const modeFast = el('button', btnCss(true), 'Быстро (по коду)');
+  const modeManual = el('button', btnCss(false), 'Вручную (коды)');
+  modes.append(modeFast, modeManual);
   const tabs = el('div', 'display:flex;gap:8px;');
   const tabHost = el('button', btnCss(true), 'Я создаю партию');
   const tabGuest = el('button', btnCss(false), 'Я присоединяюсь');
@@ -55,7 +60,7 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
   const body = el('div');
   const status = el('div', `margin-top:8px;min-height:20px;font-size:14px;color:${css(p.textDim)};`);
   const back = el('button', btnCss(false), 'Назад');
-  card.append(title, hint, tabs, body, status, back);
+  card.append(title, hint, modes, tabs, body, status, back);
 
   const setStatus = (text: string, kind: 'info' | 'ok' | 'error' = 'info'): void => {
     status.textContent = text;
@@ -105,8 +110,47 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
     body.replaceChildren();
     tabHost.style.cssText = btnCss(role === 'host');
     tabGuest.style.cssText = btnCss(role === 'guest');
+    modeFast.style.cssText = btnCss(mode === 'fast');
+    modeManual.style.cssText = btnCss(mode === 'manual');
     if (!p2pSupported()) {
       setStatus('Этот браузер не поддерживает прямое соединение', 'error');
+      return;
+    }
+    if (mode === 'fast') {
+      if (role === 'host') {
+        const make = el('button', btnCss(true), 'Создать комнату');
+        const big = el('div', `margin:10px 0;padding:14px;text-align:center;border-radius:8px;border:1px solid ${css(p.panelBorder)};background:${css(p.bg)};font:700 30px ui-monospace,monospace;letter-spacing:3px;min-height:40px;user-select:text;-webkit-user-select:text;`);
+        big.setAttribute('aria-live', 'polite');
+        const row = el('div', 'display:flex;gap:8px;');
+        const box = document.createElement('textarea');
+        box.style.display = 'none';
+        row.append(copyBtn(box), shareBtn(box));
+        make.onclick = () => {
+          link?.close();
+          const room = startFastHost(o.name, o.dawg, events);
+          link = room;
+          big.textContent = room.code;
+          box.value = `Играем в Балду! Открой ${location.href.split('?')[0]} → Онлайн → «С другом», вкладка «Быстро», «Я присоединяюсь», код комнаты: ${room.code}`;
+          make.textContent = 'Создать новую комнату';
+        };
+        body.append(make, big, row, box);
+      } else {
+        const inLabel = el('div', labelCss, 'Введите код комнаты друга');
+        const input = el('input', `${boxCss}height:auto;padding:12px;margin:6px 0;font:700 24px ui-monospace,monospace;letter-spacing:3px;text-align:center;text-transform:uppercase;`);
+        input.placeholder = 'XXXX-XXXX';
+        input.autocapitalize = 'characters';
+        input.autocomplete = 'off';
+        const go = el('button', btnCss(true), 'Войти в комнату');
+        go.onclick = () => {
+          try {
+            link?.close();
+            link = startFastGuest(o.name, input.value, events);
+          } catch (e) {
+            setStatus(e instanceof Error ? e.message : 'Ошибка связи', 'error');
+          }
+        };
+        body.append(inLabel, input, go);
+      }
       return;
     }
     if (role === 'host') {
@@ -142,6 +186,8 @@ export function openFriendDialog(o: FriendDialogOptions): FriendDialog {
     }
   };
 
+  modeFast.onclick = () => { mode = 'fast'; render(); };
+  modeManual.onclick = () => { mode = 'manual'; render(); };
   tabHost.onclick = () => { role = 'host'; render(); };
   tabGuest.onclick = () => { role = 'guest'; render(); };
   const close = (): void => {

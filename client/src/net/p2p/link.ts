@@ -8,7 +8,7 @@ import type { ClientMessage, GameNet, GameNetHandlers, RoomState } from './types
 
 // STUN даёт прямое соединение, TURN — запасной путь через ретранслятор, когда у обоих
 // мобильный интернет за общим NAT. Данные партии шифруются (DTLS), ретранслятор видит только трафик.
-const RTC_CONFIG: RTCConfiguration = {
+export const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
     {
@@ -18,7 +18,7 @@ const RTC_CONFIG: RTCConfiguration = {
     },
   ],
 };
-const ICE_WAIT_MS = 6000;
+export const ICE_WAIT_MS = 6000;
 
 /** Сколько кандидатов каждого типа собрано: host — локальные, srflx — через STUN, relay — через TURN. */
 export function candidateSummary(sdp: string): { host: number; srflx: number; relay: number } {
