@@ -24,6 +24,7 @@ import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { bestWord } from './bestWord';
 import { buildResultCard } from './ResultCard';
+import { WordsColumn } from './WordsColumn';
 import { transferChips } from './chips';
 import { UI_FONT, palette } from '../theme';
 import { shouldReduceMotion } from '../perf';
@@ -111,6 +112,7 @@ export class GameScene {
   private readonly selection: SelectionModel;
   private readonly timer: TimerModel;
   private readonly hud: HudView;
+  private readonly words: [WordsColumn, WordsColumn];
   private readonly boardView: BoardView;
   private readonly timerText: Text;
   private readonly wordPreview: Text;
@@ -167,6 +169,11 @@ export class GameScene {
     this.hud = new HudView(app.screen.width, { human: options.playerName ?? 'Вы', opponent: 'Бот' });
     if (options.playerAvatar !== undefined && options.playerAvatar !== null) this.hud.setAvatar(0, options.playerAvatar);
     this.view.addChild(this.hud);
+    this.words = [
+      new WordsColumn('ВАШИ СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('СЛОВА БОТА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
+    ];
+    this.view.addChild(this.words[0], this.words[1]);
 
     const initialLayout = computeGameLayout({
       width: app.screen.width,
@@ -291,6 +298,11 @@ export class GameScene {
     this.strip.layoutIn(layout.columnW - 32);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
+    this.words.forEach((col, i) => {
+      const r = i === 0 ? layout.wordsLeft : layout.wordsRight;
+      col.visible = r !== undefined;
+      if (r !== undefined) col.layout(r.x, r.y, r.w, r.h);
+    });
     this.controlWidth = layout.controlWidth;
     this.btnCancel.setWidth(layout.controlWidth);
     this.btnPass.setWidth(layout.controlWidth);
@@ -712,6 +724,9 @@ export class GameScene {
       status,
       this.controller.isFinished ? null : this.controller.isHumanTurn ? 'human' : 'opponent',
     );
+    for (const side of [0, 1] as const) {
+      this.words[side].setEntries(game.history.filter((h) => h.player === side && h.word !== '').map((h) => ({ word: h.word, points: h.points })));
+    }
     const word = snap.phase === 'building' && snap.path.length > 0 ? this.selection.currentWord() : '';
     this.wordPreview.text = word === '' ? '' : word.toUpperCase() + '  +' + snap.path.length;
     this.boardView.sync(

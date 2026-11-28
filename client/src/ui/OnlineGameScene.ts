@@ -7,7 +7,8 @@ import type { RoomState, ServerMessage } from '../net/protocol';
 import { BoardView } from './BoardView';
 import { Button } from './Button';
 import { sound } from '../audio/Sound';
-import { showWordsOverlay } from './DefinitionOverlay';
+import { showDefinitionOverlay, showWordsOverlay } from './DefinitionOverlay';
+import { WordsColumn } from './WordsColumn';
 import { gameOverText } from './gameOverText';
 import { HudView } from './HudView';
 import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
@@ -71,6 +72,7 @@ export class OnlineGameScene {
   private readonly board: StateBoard;
   private readonly selection: SelectionModel;
   private readonly hud: HudView;
+  private readonly words: [WordsColumn, WordsColumn];
   private readonly boardView: BoardView;
   private readonly timerText: Text;
   private readonly wordPreview: Text;
@@ -141,6 +143,11 @@ export class OnlineGameScene {
     const otherInit = initialState.players[initialState.you === 0 ? 1 : 0]?.name;
     this.hud = new HudView(app.screen.width, { human: meInit ?? 'Вы', opponent: otherInit ?? 'Соперник' });
     this.view.addChild(this.hud);
+    this.words = [
+      new WordsColumn('ВАШИ СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('СЛОВА СОПЕРНИКА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
+    ];
+    this.view.addChild(this.words[0], this.words[1]);
     // Нажатие на панель игроков — список слов партии и толкования (Викисловарь).
     this.hud.eventMode = 'static';
     this.hud.cursor = 'pointer';
@@ -234,6 +241,11 @@ export class OnlineGameScene {
     });
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
+    this.words.forEach((col, i) => {
+      const r = i === 0 ? layout.wordsLeft : layout.wordsRight;
+      col.visible = r !== undefined;
+      if (r !== undefined) col.layout(r.x, r.y, r.w, r.h);
+    });
     this.controlWidth = layout.controlWidth;
     this.btnCancel.setWidth(layout.controlWidth);
     this.btnPass.setWidth(layout.controlWidth);
@@ -471,6 +483,12 @@ export class OnlineGameScene {
     if (status === '' && this.state.status === 'waiting') status = 'Ожидание соперника…';
     if (status === '' && this.state.status === 'playing') {
       status = this.isMyTurn ? 'Ваш ход' : 'Ход соперника';
+    }
+    const seats = [this.state.you, this.state.you === 0 ? 1 : 0] as const;
+    for (const side of [0, 1] as const) {
+      this.words[side].setEntries(
+        this.state.history.filter((h) => h.player === seats[side] && h.word !== '').map((h) => ({ word: h.word, points: h.points })),
+      );
     }
     const word = snap.phase === 'building' && snap.path.length > 0 ? this.selection.currentWord() : '';
     const wordLabel = word === '' ? '' : word.toUpperCase() + '  +' + snap.path.length;
