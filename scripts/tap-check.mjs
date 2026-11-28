@@ -30,6 +30,7 @@ async function probe(page, tag, tap) {
     await tap(x, y);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });
+    logs.push(`[${tag}] tap ${x},${y}: ` + JSON.stringify(await page.evaluate('({pd0: window.__pd0, pd1: window.__pd1, pd2: window.__pd2, guard: window.__pdGuard, cell: window.__pdCell})')));
   }
 }
 

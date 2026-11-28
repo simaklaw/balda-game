@@ -20,7 +20,7 @@ jobs:
       - run: |
           (cd client/dist && python3 -m http.server 8080 >/dev/null 2>&1 &)
           sleep 2
-          node scripts/tap-check.mjs tap | tee tap/log.txt
+          node scripts/tap-check.mjs tap > tap/log.txt 2>&1 || true
       - if: always()
         run: |
           git config user.name github-actions

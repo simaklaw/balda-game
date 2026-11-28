@@ -371,10 +371,20 @@ export class GameScene {
   }
 
   private onPointerDown(e: FederatedPointerEvent): void {
+    const dbg = (k: string): void => {
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>)[k] = (((window as unknown as Record<string, number>)[k]) ?? 0) + 1;
+    };
+    dbg('__pd0');
     if (this.cancelPendingMove()) return;
-    if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) return;
+    dbg('__pd1');
+    if (!this.controller.isHumanTurn || this.aiThinking || this.historyOpen) {
+      if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pdGuard = `human=${String(this.controller.isHumanTurn)} ai=${String(this.aiThinking)} hist=${String(this.historyOpen)}`;
+      return;
+    }
+    dbg('__pd2');
     const local = this.boardView.toLocal(e.global);
     const cell = this.boardView.cellAt(local.x, local.y);
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__pdCell = `${local.x.toFixed(0)},${local.y.toFixed(0)} g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (cell === null) return;
     this.dragActive = true;
     const phase = this.selection.snapshot.phase;
