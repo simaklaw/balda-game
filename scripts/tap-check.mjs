@@ -37,6 +37,25 @@ const touch = await open({ viewport: { width: 390, height: 700 }, deviceScaleFac
 await probe(touch, 'touch', (x, y) => touch.touchscreen.tap(x, y));
 const mouse = await open({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 1 }, 'mouse');
 await probe(mouse, 'mouse', (x, y) => mouse.mouse.click(x, y));
+// Настоящий путь: меню → «Играть» (первая партия 3×3) → касание клетки верхнего ряда.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => logs.push(`[real] pageerror ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') logs.push(`[real] console.error ${m.text()}`); });
+  await page.goto(`${base}/`);
+  await page.waitForTimeout(6000);
+  await page.screenshot({ path: `${out}/real-0-menu.png` });
+  await page.touchscreen.tap(195, 655);
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${out}/real-1-game.png` });
+  let n = 1;
+  for (const [x, y] of [[195, 290], [83, 290], [195, 400], [307, 400]]) {
+    await page.touchscreen.tap(x, y);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${out}/real-${++n}-tap-${x}x${y}.png` });
+  }
+}
 await browser.close();
 console.log(logs.join('\n') || 'нет ошибок в консоли');
 if (bad > 0) process.exit(1);
