@@ -137,7 +137,7 @@ export class Button extends Container {
     }
     const g = new Graphics().svg(iconSvg(icon));
     this.iconGfx = g;
-    if (this.caption.width + size + gap + 16 <= width) {
+    if (this.caption.width + size + gap + 8 <= width) {
       // Иконка слева от подписи.
       g.scale.set(size / 24);
       const total = size + gap + this.caption.width;
