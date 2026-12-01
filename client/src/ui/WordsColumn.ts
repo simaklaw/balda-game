@@ -7,7 +7,7 @@ export interface WordEntry {
   points: number;
 }
 
-const ROW_H = 24;
+const ROW_H = 30;
 const HEAD_H = 26;
 /** Высота шапки с карточкой игрока (аватар, имя, счёт). */
 const PLAYER_HEAD_H = 66;
@@ -172,8 +172,8 @@ export class WordsColumn extends Container {
       }
       g.rect(0, this.headH - 1, w, 1).fill({ color: P.frameEdge, alpha: 0.6 });
       if (this.player.active) {
-        g.roundRect(0.5, 0.5, w - 1, h - 1, 8).stroke({ width: 1.5, color: P.player, alpha: 0.9 });
-        g.rect(0, this.headH - 3, w, 3).fill({ color: P.player });
+        g.roundRect(0.5, 0.5, w - 1, h - 1, 8).stroke({ width: 2, color: P.accent, alpha: 1 });
+        g.rect(0, this.headH - 3, w, 3).fill({ color: P.accent });
       }
       this.playerInitial.visible = !compact;
       this.playerInitial.position.set(31, 30);

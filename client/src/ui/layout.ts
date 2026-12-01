@@ -65,6 +65,8 @@ export interface GameLayout {
   /** Колонки слов игроков по бокам (есть только там, где хватает места без ужимания поля). */
   wordsLeft?: Rect;
   wordsRight?: Rect;
+  /** Портрет: слова игроков под доской, две колонки (скрываются, когда открыта клавиатура). */
+  wordsBelow?: { left: Rect; right: Rect };
 }
 
 /** Ширина колонки слов у телефона в альбомной ориентации. */
@@ -207,7 +209,7 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
       : innerW > innerH
         ? layoutLandscapeCompact(input)
         : layoutPortrait(input, keyboardHeight, controlCount);
-  let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight'> = {};
+  let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight' | 'wordsBelow'> = {};
   if (base.orientation === 'landscape-wide') {
     // Колонки слов по краям — только если поле при этом не уменьшается и клавиатура влезает.
     const edge = WORDS_W_LANDSCAPE + WORDS_GAP;
@@ -223,6 +225,15 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
         wordsLeft: { x: insets.left + 12, y: top, w: WORDS_W_LANDSCAPE, h },
         wordsRight: { x: width - insets.right - 12 - WORDS_W_LANDSCAPE, y: top, w: WORDS_W_LANDSCAPE, h },
       };
+    }
+  }
+  if (base.orientation === 'portrait') {
+    const top = base.boardY + base.cellSize * input.boardSize + 36;
+    const h = base.controlY - 10 - top;
+    const colW = Math.floor((width - insets.left - insets.right - 32 - 8) / 2);
+    if (base.fits && h >= 96 && colW >= 120) {
+      const x0 = insets.left + 16;
+      words = { wordsBelow: { left: { x: x0, y: top, w: colW, h }, right: { x: x0 + colW + 8, y: top, w: colW, h } } };
     }
   }
   const stripY = base.orientation === 'portrait' && (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1;
@@ -255,18 +266,19 @@ function layoutDesktop(input: GameLayoutInput): GameLayout {
     columnX,
     columnW: colW,
     stripY: (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1,
-    ...desktopWords(input, columnX, colW),
+    ...desktopWords(input, columnX, colW, p.boardY, p.cellSize * input.boardSize),
   };
 }
 
 /** Колонки слов по бокам центральной колонки; нет места — нет колонок. */
-function desktopWords(input: GameLayoutInput, columnX: number, colW: number): Pick<GameLayout, 'wordsLeft' | 'wordsRight'> {
+function desktopWords(input: GameLayoutInput, columnX: number, colW: number, boardY: number, boardPx: number): Pick<GameLayout, 'wordsLeft' | 'wordsRight'> {
   const { width, height, insets } = input;
   const room = columnX - insets.left - 32;
   const w = Math.min(240, room);
   if (w < 140) return {};
-  const y = insets.top + HUD_RESERVED;
-  const h = Math.max(0, height - y - insets.bottom - 16);
+  // Колонки по высоте доски: ниже — только клавиатура и кнопки, пустые колонки там не нужны.
+  const y = boardY;
+  const h = Math.max(0, Math.min(boardPx, height - y - insets.bottom - 16));
   return {
     wordsLeft: { x: columnX - 16 - w, y, w, h },
     wordsRight: { x: Math.min(width - insets.right - w - 16, columnX + colW + 16), y, w, h },

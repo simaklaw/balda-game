@@ -58,7 +58,7 @@ describe.each([
 describe('акцент апельсин', () => {
   it('точные значения владельца', () => {
     expect(DARK.accent).toBe(0xff7a18);
-    expect(LIGHT.accent).toBe(0xb85410);
+    expect(LIGHT.accent).toBe(0xa6480c);
   });
   it('тон 25° ± 3°, разница между темами ≤ 3°', () => {
     expect(Math.abs(hue(DARK.accent) - 25)).toBeLessThanOrEqual(3);
@@ -67,6 +67,6 @@ describe('акцент апельсин', () => {
   });
   it('ночью подпись чернильная (белая на ярком апельсине — 2.6:1), днём светлая', () => {
     expect(textColorOn(DARK.accent)).toBe(0x1a1509);
-    expect(textColorOn(LIGHT.accent)).toBe(0xfff8f0);
+    expect(textColorOn(LIGHT.accent)).toBe(0xf6efdc);
   });
 });

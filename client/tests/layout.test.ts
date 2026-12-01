@@ -248,6 +248,33 @@ describe('computeGameLayout — контрольные значения',
     expect(small.wordsLeft).toBeUndefined();
   });
 
+  it('портрет: слова под доской — между подсказкой и кнопками, не перекрывают их', () => {
+    const l = computeGameLayout({
+      width: 390, height: 844, boardSize: 5, insets: PHONE_INSETS,
+      keyboardHeight: keyboardMetricsFor(390, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(l.orientation).toBe('portrait');
+    const b = l.wordsBelow;
+    if (b === undefined) throw new Error('нет колонок под доской');
+    const boardBottom = l.boardY + l.cellSize * 5;
+    expect(b.left.y).toBeGreaterThanOrEqual(boardBottom + 24);
+    expect(b.left.y + b.left.h).toBeLessThanOrEqual(l.controlY);
+    expect(b.left.x + b.left.w).toBeLessThanOrEqual(b.right.x);
+    expect(b.right.x + b.right.w).toBeLessThanOrEqual(390);
+  });
+
+  it('десктоп: колонки слов начинаются на уровне доски и не выше неё', () => {
+    const d = computeGameLayout({
+      width: 1650, height: 1000, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(520, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(d.orientation).toBe('desktop');
+    const wl = d.wordsLeft;
+    if (wl === undefined) throw new Error('нет колонок');
+    expect(wl.y).toBe(d.boardY);
+    expect(wl.h).toBeLessThanOrEqual(d.cellSize * 5);
+  });
+
   it('keyboardRowsFor',
     () => {
     expect(keyboardRowsFor(498)).toHaveLength(3);

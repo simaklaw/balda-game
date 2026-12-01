@@ -42,6 +42,7 @@ export class HudView extends Container {
   private turn: 'human' | 'opponent' | null = null;
   /** Карточки игроков живут в колонках слов по бокам: здесь остаётся только строка статуса. */
   private statusOnly = false;
+  private statusY = 8;
 
   constructor(width: number, labels: HudLabels = {}) {
     super();
@@ -73,9 +74,10 @@ export class HudView extends Container {
   }
 
   /** Карточки игроков показаны в колонках по бокам — HUD рисует только строку статуса. */
-  setStatusOnly(value: boolean): void {
-    if (this.statusOnly === value) return;
+  setStatusOnly(value: boolean, statusY = 8): void {
+    if (this.statusOnly === value && this.statusY === statusY) return;
     this.statusOnly = value;
+    this.statusY = statusY;
     this.layout(this.width_);
   }
 
@@ -107,7 +109,7 @@ export class HudView extends Container {
 
   layout(width: number): void {
     this.width_ = width;
-    const cardW = Math.min(150, Math.floor(width / 2) - 18);
+    const cardW = Math.min(168, Math.floor(width / 2) - 14);
     const left = 12;
     const right = width - 12 - cardW;
     this.cards.clear();
@@ -129,11 +131,11 @@ export class HudView extends Container {
       // Чей ход: киноварная линия-«подчёркивание» по нижней кромке карточки.
       const mine = x === left;
       if ((mine && this.turn === 'human') || (!mine && this.turn === 'opponent')) {
-        this.cards.rect(x, 2 + CARD_H - 3, cardW, 3).fill({ color: palette().player });
-        this.cards.roundRect(x - 0.5, 1.5, cardW + 1, CARD_H + 1, 4).stroke({ width: 1.5, color: palette().player, alpha: 0.8 });
+        this.cards.rect(x, 2 + CARD_H - 3, cardW, 3).fill({ color: palette().accent });
+        this.cards.roundRect(x - 0.5, 1.5, cardW + 1, CARD_H + 1, 4).stroke({ width: 2, color: palette().accent, alpha: 1 });
       }
     }
-    const nameMax = cardW - 38 - 44;
+    const nameMax = cardW - 36 - 38;
     this.humanName.text = fit(this.fullNames[0], this.humanName, nameMax);
     this.opponentName.text = fit(this.fullNames[1], this.opponentName, nameMax);
     [left, right].forEach((x, i) => {
@@ -166,7 +168,7 @@ export class HudView extends Container {
     this.badges[0].position.set(left + cardW - 4, 2 + CARD_H + 2);
     this.badges[1].position.set(right + cardW - 4, 2 + CARD_H + 2);
     this.status.anchor.set(0.5, 0);
-    this.status.position.set(width / 2, this.statusOnly ? 8 : CARD_H + 6);
+    this.status.position.set(width / 2, this.statusOnly ? this.statusY : CARD_H + 6);
   }
 
   update(human: number, opponent: number, statusText: string, turn: 'human' | 'opponent' | null = null): void {
