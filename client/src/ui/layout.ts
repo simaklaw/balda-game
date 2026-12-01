@@ -209,7 +209,7 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
       : innerW > innerH
         ? layoutLandscapeCompact(input)
         : layoutPortrait(input, keyboardHeight, controlCount);
-  let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight'> = {};
+  let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight' | 'wordsBelow'> = {};
   if (base.orientation === 'landscape-wide') {
     // Колонки слов по краям — только если поле при этом не уменьшается и клавиатура влезает.
     const edge = WORDS_W_LANDSCAPE + WORDS_GAP;
