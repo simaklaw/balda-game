@@ -1,5 +1,6 @@
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
-import { UI_FONT, palette } from '../theme';
+import { LETTER_FONT, UI_FONT, palette } from '../theme';
+import { TabularNumber } from './TabularNumber';
 
 export interface WordEntry {
   word: string;
@@ -8,6 +9,8 @@ export interface WordEntry {
 
 const ROW_H = 24;
 const HEAD_H = 26;
+/** Высота шапки с карточкой игрока (аватар, имя, счёт). */
+const PLAYER_HEAD_H = 66;
 
 /**
  * Колонка слов игрока рядом с его карточкой: слова партии с очками, новое — внизу,
@@ -27,6 +30,13 @@ export class WordsColumn extends Container {
   private stick = true;
   private dragY: number | null = null;
   private dragMoved = 0;
+  private readonly playerBox = new Container();
+  private readonly playerGfx = new Graphics();
+  private readonly playerInitial: Text;
+  private readonly playerName: Text;
+  private readonly playerScore: TabularNumber;
+  private player: { name: string; active: boolean } | null = null;
+  private headH = HEAD_H;
 
   constructor(
     private title: string,
@@ -39,10 +49,17 @@ export class WordsColumn extends Container {
       style: { fontFamily: UI_FONT, fontSize: 11, fontWeight: '600', letterSpacing: 1.5, fill: palette().textDim },
     });
     this.head.anchor.set(0, 0.5);
+    this.playerInitial = new Text({ text: '?', style: { fontFamily: LETTER_FONT, fontSize: 20, fontWeight: '700', fill: palette().letterText } });
+    this.playerInitial.anchor.set(0.5);
+    this.playerName = new Text({ text: '', style: { fontFamily: UI_FONT, fontSize: 14, fontWeight: '600', fill: this.accent() } });
+    this.playerName.anchor.set(0, 0.5);
+    this.playerScore = new TabularNumber(34, palette().text);
+    this.playerBox.addChild(this.playerGfx, this.playerInitial, this.playerName, this.playerScore);
+    this.playerBox.visible = false;
     this.viewport.eventMode = 'static';
     this.viewport.addChild(this.content, this.mask_, this.bar);
     this.content.mask = this.mask_;
-    this.addChild(this.frame, this.head, this.viewport);
+    this.addChild(this.frame, this.head, this.playerBox, this.viewport);
     this.viewport.on('pointerdown', (e) => {
       this.dragY = e.global.y;
       this.dragMoved = 0;
@@ -72,7 +89,7 @@ export class WordsColumn extends Container {
   }
 
   private maxScroll(): number {
-    return Math.max(0, this.entries.length * ROW_H - (this.h - HEAD_H - 8));
+    return Math.max(0, this.entries.length * ROW_H - (this.h - this.headH - 8));
   }
 
   private scrollBy(d: number): void {
@@ -83,7 +100,7 @@ export class WordsColumn extends Container {
   private applyScroll(): void {
     this.content.y = -this.scrollY;
     this.bar.clear();
-    const view = this.h - HEAD_H - 8;
+    const view = this.h - this.headH - 8;
     const total = this.entries.length * ROW_H;
     if (total > view && view > 0) {
       const bh = Math.max(20, (view * view) / total);
@@ -102,6 +119,22 @@ export class WordsColumn extends Container {
   setTitle(title: string): void {
     this.title = title;
     this.head.text = title;
+  }
+
+  /** Карточка игрока в шапке колонки (альбомная раскладка): имя, счёт, чей ход. null — только заголовок «слова». */
+  setPlayer(info: { name: string; score: number; active: boolean } | null): void {
+    const was = this.player;
+    this.player = info === null ? null : { name: info.name, active: info.active };
+    const mode = info !== null;
+    const newH = mode ? PLAYER_HEAD_H : HEAD_H;
+    if (info !== null) {
+      this.playerScore.setValue(info.score);
+      if (was === null || was.name !== info.name) this.playerInitial.text = [...info.name.trim()][0]?.toUpperCase() ?? '?';
+    }
+    if (newH !== this.headH || was?.active !== this.player?.active || was?.name !== this.player?.name) {
+      this.headH = newH;
+      if (this.w > 0) this.layout(this.x, this.y, this.w, this.h);
+    }
   }
 
   setEntries(entries: readonly WordEntry[]): void {
@@ -124,9 +157,32 @@ export class WordsColumn extends Container {
       .stroke({ width: 1, color: palette().frameEdge, alpha: 0.5 });
     this.frame.rect(0, 0, 3, h).fill({ color: this.accent(), alpha: 0.9 });
     this.head.position.set(12, HEAD_H / 2 + 2);
-    this.viewport.position.set(10, HEAD_H + 2);
-    this.viewport.hitArea = new Rectangle(0, 0, w - 14, Math.max(0, h - HEAD_H - 8));
-    this.mask_.clear().rect(0, 0, w - 14, Math.max(0, h - HEAD_H - 8)).fill({ color: 0xffffff });
+    this.head.visible = this.player === null;
+    this.playerBox.visible = this.player !== null;
+    if (this.player !== null) {
+      const P = palette();
+      const g = this.playerGfx;
+      g.clear();
+      g.roundRect(12, 13, 38, 38, 4).fill({ color: P.tileEdge });
+      g.roundRect(12, 13, 38, 35, 4).fill({ color: P.cell });
+      g.rect(15, 16, 5, 5).fill({ color: this.accent() });
+      g.rect(0, this.headH - 1, w, 1).fill({ color: P.frameEdge, alpha: 0.6 });
+      if (this.player.active) {
+        g.roundRect(0.5, 0.5, w - 1, h - 1, 8).stroke({ width: 1.5, color: P.player, alpha: 0.9 });
+        g.rect(0, this.headH - 3, w, 3).fill({ color: P.player });
+      }
+      this.playerInitial.position.set(31, 30);
+      this.playerName.style.fill = this.accent();
+      this.playerName.text = this.player.name;
+      const room = w - 62 - 12;
+      if (this.playerName.width > room) this.playerName.scale.set(room / this.playerName.width);
+      else this.playerName.scale.set(1);
+      this.playerName.position.set(60, 19);
+      this.playerScore.position.set(w - 12, 42);
+    }
+    this.viewport.position.set(10, this.headH + 2);
+    this.viewport.hitArea = new Rectangle(0, 0, w - 14, Math.max(0, h - this.headH - 8));
+    this.mask_.clear().rect(0, 0, w - 14, Math.max(0, h - this.headH - 8)).fill({ color: 0xffffff });
     this.redraw();
     this.scrollY = Math.min(this.scrollY, this.maxScroll());
     this.applyScroll();

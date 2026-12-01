@@ -8,8 +8,7 @@ mkdirSync(out, { recursive: true });
 const quick = process.env.SHOT_QUICK === '1';
 const base = process.env.SHOT_URL ?? 'http://localhost:8080'; // сборка с NODE_ENV=development: в production режим съёмки вырезан
 const scenes = [
-  ['night', 'menu', 'idle'], ['day', 'menu', 'idle'], ['night', 'tables', 'idle'], ['day', 'tables', 'idle'],
-  ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
+  ['night', 'menu', 'idle'], ['day', 'menu', 'idle'],   ['night', 'game', 'idle'], ['night', 'game', 'cell'], ['night', 'game', 'word'], ['night', 'game', 'over'],
   ['day', 'game', 'idle'], ['day', 'game', 'cell'], ['day', 'game', 'word'],
 ];
 const only = process.env.SHOT_ONLY;
@@ -19,8 +18,11 @@ const viewports = {
   '1280': { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
   // Реальный телефон с панелями браузера: меню обязано помещаться (регресс «Столы под кнопками»).
   '390x700': { viewport: { width: 390, height: 700 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, menuOnly: true },
-  // Телефон в альбомной ориентации: партия и итог.
+  // Телефон в альбомной ориентации: меню, партия и итог.
   '844x390': { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, landscapeOnly: true },
+  // Большой экран (окно Яндекс Игр на ПК) и ноутбук.
+  '1650x1000': { viewport: { width: 1650, height: 1000 }, deviceScaleFactor: 1, landscapeOnly: true },
+  '1300x800': { viewport: { width: 1300, height: 800 }, deviceScaleFactor: 1, landscapeOnly: true },
 };
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let failed = 0;
@@ -30,7 +32,7 @@ for (const [vp, opts] of Object.entries(viewports)) {
   const { menuOnly, landscapeOnly, ...ctxOpts } = opts;
   for (const [theme, screen, state] of chosen) {
     if (menuOnly && !(screen === 'menu' && theme === 'night')) continue;
-    if (landscapeOnly && !(screen === 'game' && theme === 'night' && (state === 'idle' || state === 'over' || state === 'word'))) continue;
+    if (landscapeOnly && !(theme === 'night' && ((screen === 'menu') || (screen === 'game' && (state === 'idle' || state === 'over' || state === 'word'))))) continue;
     jobs.push({ vp, opts: ctxOpts, theme, screen, state });
   }
 }

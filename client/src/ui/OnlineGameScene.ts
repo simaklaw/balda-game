@@ -19,6 +19,12 @@ import { shouldReduceMotion } from '../perf';
 import { bestWord } from './bestWord';
 import { buildResultCard } from './ResultCard';
 import { UI_FONT, palette } from '../theme';
+import { markShotReady } from '../shots';
+import type { ShotRoom } from '../shotRoom';
+import type { ShotSpec } from '../shots';
+
+/** Отладочные метки касаний (только по ссылке с ?dbg): для скрипта проверки ввода. */
+const DBG = typeof location !== 'undefined' && location.search.includes('dbg');
 
 export interface OnlineGameSceneCallbacks {
   onMenu: () => void;
@@ -144,8 +150,8 @@ export class OnlineGameScene {
     this.hud = new HudView(app.screen.width, { human: meInit ?? 'Вы', opponent: otherInit ?? 'Соперник' });
     this.view.addChild(this.hud);
     this.words = [
-      new WordsColumn('ВАШИ СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
-      new WordsColumn('СЛОВА СОПЕРНИКА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('СЛОВА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
     ];
     this.view.addChild(this.words[0], this.words[1]);
     // Нажатие на панель игроков — список слов партии и толкования (Викисловарь).
@@ -239,6 +245,7 @@ export class OnlineGameScene {
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
+    this.hud.setStatusOnly(layout.wordsLeft !== undefined);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
     this.words.forEach((col, i) => {
@@ -270,6 +277,25 @@ export class OnlineGameScene {
     this.keyboard.position.set(layout.keyboardX, layout.keyboardY);
     this.view.addChild(this.unfitNotice);
     this.unfitNotice.update(width, height, layout.fits ? null : (layout.unfitReason ?? 'board-too-wide'));
+  }
+
+  /** Только для съёмки скриншотов: привести кадр в заданное состояние. */
+  applyShot(spec: ShotSpec, room: ShotRoom): void {
+    this.selection.reset();
+    this.keyboard.visible = false;
+    if (spec.state === 'cell') {
+      for (let r = 0; r < this.state.size && this.selection.snapshot.phase === 'idle'; r++) {
+        for (let c = 0; c < this.state.size && this.selection.snapshot.phase === 'idle'; c++) this.selection.tapCell(r, c);
+      }
+      this.keyboard.visible = true;
+    } else if (spec.state === 'word' && room.pending !== null) {
+      this.selection.tapCell(room.pending.cell.row, room.pending.cell.col);
+      this.selection.chooseLetter(room.pending.letter);
+      for (const p of room.pending.path) this.selection.extendPath(p.row, p.col);
+    }
+    this.refresh();
+    if (spec.state === 'over' && room.gameOver !== null) this.showGameOver(room.gameOver);
+    markShotReady();
   }
 
   private wordsOpen = false;
@@ -322,6 +348,7 @@ export class OnlineGameScene {
     if (this.gameOverShown || !this.isMyTurn) return;
     this.dragActive = true;
     const cell = this.hitCell(e.global.x, e.global.y);
+    if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (!cell) return;
     const phase = this.selection.snapshot.phase;
     if (phase === 'building') {
@@ -485,7 +512,10 @@ export class OnlineGameScene {
       status = this.isMyTurn ? 'Ваш ход' : 'Ход соперника';
     }
     const seats = [this.state.you, this.state.you === 0 ? 1 : 0] as const;
+    const turnSide = this.state.status === 'playing' ? (this.isMyTurn ? 0 : 1) : -1;
     for (const side of [0, 1] as const) {
+      const p = side === 0 ? me : other;
+      this.words[side].setPlayer(this.words[side].visible ? { name: p.name, score: p.score, active: turnSide === side } : null);
       this.words[side].setEntries(
         this.state.history.filter((h) => h.player === seats[side] && h.word !== '').map((h) => ({ word: h.word, points: h.points })),
       );
@@ -518,6 +548,21 @@ export class OnlineGameScene {
     this.btnCancel.setEnabled(active);
     this.btnResign.setEnabled(!this.gameOverShown);
     this.updateTimers();
+    if (DBG) this.publishDebugCells();
+  }
+
+  /** ?dbg: центры пустых клеток рядом с буквами (куда можно ставить букву) — для проверки касаний. */
+  private publishDebugCells(): void {
+    const pts: number[][] = [];
+    const n = this.state.size;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (this.board.get(r, c) !== '') continue;
+        const near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([rr, cc]) => rr! >= 0 && cc! >= 0 && rr! < n && cc! < n && this.board.get(rr!, cc!) !== '');
+        if (near) pts.push([Math.round(this.boardX + (c + 0.5) * this.boardCellSize), Math.round(this.boardView.position.y + (r + 0.5) * this.boardCellSize)]);
+      }
+    }
+    (window as unknown as Record<string, unknown>).__cells = pts;
   }
 
   private triggerShake(): void {
