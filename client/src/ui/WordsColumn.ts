@@ -163,22 +163,29 @@ export class WordsColumn extends Container {
       const P = palette();
       const g = this.playerGfx;
       g.clear();
-      g.roundRect(12, 13, 38, 38, 4).fill({ color: P.tileEdge });
-      g.roundRect(12, 13, 38, 35, 4).fill({ color: P.cell });
-      g.rect(15, 16, 5, 5).fill({ color: this.accent() });
+      // Узкая колонка (телефон в альбомной ориентации): без плитки-аватара, имя над счётом.
+      const compact = w < 130;
+      if (!compact) {
+        g.roundRect(12, 13, 38, 38, 4).fill({ color: P.tileEdge });
+        g.roundRect(12, 13, 38, 35, 4).fill({ color: P.cell });
+        g.rect(15, 16, 5, 5).fill({ color: this.accent() });
+      }
       g.rect(0, this.headH - 1, w, 1).fill({ color: P.frameEdge, alpha: 0.6 });
       if (this.player.active) {
         g.roundRect(0.5, 0.5, w - 1, h - 1, 8).stroke({ width: 1.5, color: P.player, alpha: 0.9 });
         g.rect(0, this.headH - 3, w, 3).fill({ color: P.player });
       }
+      this.playerInitial.visible = !compact;
       this.playerInitial.position.set(31, 30);
       this.playerName.style.fill = this.accent();
+      this.playerName.style.fontSize = compact ? 12 : 14;
       this.playerName.text = this.player.name;
-      const room = w - 62 - 12;
+      const left = compact ? 12 : 60;
+      const room = w - left - 12;
       if (this.playerName.width > room) this.playerName.scale.set(room / this.playerName.width);
       else this.playerName.scale.set(1);
-      this.playerName.position.set(60, 19);
-      this.playerScore.position.set(w - 12, 42);
+      this.playerName.position.set(left, compact ? 14 : 19);
+      this.playerScore.position.set(w - 12, compact ? 46 : 42);
     }
     this.viewport.position.set(10, this.headH + 2);
     this.viewport.hitArea = new Rectangle(0, 0, w - 14, Math.max(0, h - this.headH - 8));

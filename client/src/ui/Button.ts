@@ -127,6 +127,11 @@ export class Button extends Container {
     const gap = 7;
     this.caption.anchor.set(0.5);
     if (icon === undefined) {
+      // Узкая кнопка: подпись ужимается, чтобы не наезжать на соседние.
+      for (let f = baseFont; this.caption.width > width - 12 && f > 10; ) {
+        f -= 1;
+        this.caption.style.fontSize = f;
+      }
       this.caption.position.set(width / 2, cy);
       return;
     }
