@@ -4,7 +4,7 @@ import type { GameConfig } from '@balda/shared';
 import { decodeSignal, encodeSignal } from '../src/net/p2p/codec';
 import { HostGame } from '../src/net/p2p/hostGame';
 import { candidateSummary } from '../src/net/p2p/link';
-import { formatRoomCode, makeRoomCode, normalizeRoomCode, parseRelayEvent, topicFor } from '../src/net/p2p/room';
+import { ChunkAssembler, chunkPayload, formatRoomCode, makeRoomCode, normalizeRoomCode, parseRelayEvent, topicFor } from '../src/net/p2p/room';
 
 import type { ServerMessage } from '../src/net/protocol';
 
@@ -138,5 +138,42 @@ describe('события комнаты', () => {
     expect(parseRelayEvent(ev({ from: 'x', k: 'hello' }))).toBeNull();
     expect(parseRelayEvent(ev({ from: 'h', k: 'offer', sdp: '' }))).toBeNull();
     expect(parseRelayEvent(JSON.stringify({ event: 'message', message: 'просто текст' }))).toBeNull();
+  });
+});
+
+describe('запасной путь через сервис обмена', () => {
+  it('длинное сообщение режется на куски и собирается обратно в исходном виде', () => {
+    const text = JSON.stringify({ type: 'state', pad: 'ы'.repeat(5000) });
+    const parts = chunkPayload('h', text, 'a1');
+    expect(parts.length).toBeGreaterThan(2);
+    const asm = new ChunkAssembler();
+    let out: string | null = null;
+    for (const p of parts) {
+      if (p.k !== 'd') throw new Error('ожидался кусок данных');
+      // каждый кусок проходит через формат сервиса: JSON в JSON
+      const ev = parseRelayEvent(JSON.stringify({ event: 'message', message: JSON.stringify(p) }));
+      if (ev?.kind !== 'msg' || ev.msg.k !== 'd') throw new Error('кусок не распознан');
+      out = asm.push(ev.msg);
+    }
+    expect(out).toBe(text);
+  });
+
+  it('куски в перепутанном порядке тоже собираются, чужой идентификатор не мешает', () => {
+    const parts = chunkPayload('g', 'x'.repeat(4000), 'b2').filter((p) => p.k === 'd');
+    const asm = new ChunkAssembler();
+    const [first, ...rest] = parts;
+    expect(first).toBeDefined();
+    expect(asm.push({ from: 'g', k: 'd', id: 'other', i: 0, n: 2, d: 'zz' })).toBeNull();
+    let out: string | null = null;
+    for (const p of [...rest].reverse()) if (p.k === 'd') out = asm.push(p);
+    expect(out).toBeNull();
+    if (first?.k === 'd') out = asm.push(first);
+    expect(out).toBe('x'.repeat(4000));
+  });
+
+  it('битые куски отбрасываются', () => {
+    const asm = new ChunkAssembler();
+    expect(asm.push({ from: 'h', k: 'd', id: 'c', i: 5, n: 2, d: 'a' })).toBeNull();
+    expect(parseRelayEvent(JSON.stringify({ event: 'message', message: JSON.stringify({ from: 'h', k: 'd', id: 1 }) }))).toBeNull();
   });
 });

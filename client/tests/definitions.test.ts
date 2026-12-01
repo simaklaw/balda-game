@@ -51,9 +51,9 @@ describe('formatDefinitions', () => {
     const six = { ru: [{ definitions: [1, 2, 3, 4, 5, 6].map((n) => ({ definition: 'определение ' + n })) }] };
     expect(formatDefinitions(six)).toHaveLength(4);
 
-    const long = { ru: [{ definitions: [{ definition: 'д'.repeat(250) }] }] };
+    const long = { ru: [{ definitions: [{ definition: 'д'.repeat(1200) }] }] };
     const truncated = formatDefinitions(long)[0] ?? '';
-    expect(truncated).toHaveLength(200);
+    expect(truncated).toHaveLength(900);
     expect(truncated.endsWith('…')).toBe(true);
   });
 });

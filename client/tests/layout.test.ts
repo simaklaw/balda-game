@@ -218,8 +218,34 @@ describe('computeGameLayout — контрольные значения',
       keyboardHeight: keyboardMetricsFor(1024).height, controlCount: 4,
     });
     expect(w.orientation).toBe('landscape-wide');
-    expect(w.cellSize).toBe(94);
-    expect(w.keyboardX).toBe(510);
+    // На планшете по краям встают колонки слов, поле при этом не уменьшается.
+    expect(w.cellSize).toBeGreaterThanOrEqual(94);
+    expect(w.wordsLeft).toBeDefined();
+    expect(w.wordsRight).toBeDefined();
+    expect(w.keyboardX).toBeGreaterThanOrEqual(w.boardX + w.cellSize * 5);
+  });
+
+  it('колонки слов: есть на телефоне 844×390 и не лезут в клавиатуру; на 640×360 их нет', () => {
+    const phone = computeGameLayout({
+      width: 844, height: 390, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(844, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(phone.fits).toBe(true);
+    expect(phone.wordsLeft).toBeDefined();
+    expect(phone.wordsRight).toBeDefined();
+    const wl = phone.wordsLeft;
+    const wr = phone.wordsRight;
+    if (wl === undefined || wr === undefined) throw new Error('нет колонок');
+    expect(wl.x + wl.w).toBeLessThanOrEqual(phone.boardX);
+    expect(phone.keyboardX + phone.keyboard.rowWidth).toBeLessThanOrEqual(wr.x);
+    expect(wr.x + wr.w).toBeLessThanOrEqual(844);
+    expect(phone.keyboardFits).toBe(true);
+
+    const small = computeGameLayout({
+      width: 640, height: 360, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(640, PORTRAIT_ROWS).height, controlCount: 4,
+    });
+    expect(small.wordsLeft).toBeUndefined();
   });
 
   it('keyboardRowsFor',

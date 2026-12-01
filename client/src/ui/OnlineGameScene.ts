@@ -1,5 +1,5 @@
-import { Application, Container, Graphics, Rectangle, Text } from 'pixi.js';
-import type { CellPos } from '@balda/shared';
+import { Application, Container, Rectangle, Text } from 'pixi.js';
+import { minWordLengthFor, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
 import type { GameNet } from '../net/GameNet';
@@ -7,7 +7,8 @@ import type { RoomState, ServerMessage } from '../net/protocol';
 import { BoardView } from './BoardView';
 import { Button } from './Button';
 import { sound } from '../audio/Sound';
-import { showWordsOverlay } from './DefinitionOverlay';
+import { showDefinitionOverlay, showWordsOverlay } from './DefinitionOverlay';
+import { WordsColumn } from './WordsColumn';
 import { gameOverText } from './gameOverText';
 import { HudView } from './HudView';
 import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
@@ -15,10 +16,15 @@ import { UnfitNotice } from './UnfitNotice';
 import { KeyboardView } from './KeyboardView';
 import { safeInsets } from './safeArea';
 import { shouldReduceMotion } from '../perf';
-import { ScrambleText } from './ScrambleText';
 import { bestWord } from './bestWord';
-import { letterSalute } from './salute';
-import { DISPLAY_FONT, UI_FONT, palette } from '../theme';
+import { buildResultCard } from './ResultCard';
+import { UI_FONT, palette } from '../theme';
+import { markShotReady } from '../shots';
+import type { ShotRoom } from '../shotRoom';
+import type { ShotSpec } from '../shots';
+
+/** Отладочные метки касаний (только по ссылке с ?dbg): для скрипта проверки ввода. */
+const DBG = typeof location !== 'undefined' && location.search.includes('dbg');
 
 export interface OnlineGameSceneCallbacks {
   onMenu: () => void;
@@ -72,6 +78,7 @@ export class OnlineGameScene {
   private readonly board: StateBoard;
   private readonly selection: SelectionModel;
   private readonly hud: HudView;
+  private readonly words: [WordsColumn, WordsColumn];
   private readonly boardView: BoardView;
   private readonly timerText: Text;
   private readonly wordPreview: Text;
@@ -115,7 +122,7 @@ export class OnlineGameScene {
     this.historyLen = initialState.history.length;
     this.selection = new SelectionModel(
       this.board,
-      initialState.size === 3 ? 3 : 4,
+      minWordLengthFor(initialState.size as 3 | 5 | 7),
       false,
     );
 
@@ -142,6 +149,11 @@ export class OnlineGameScene {
     const otherInit = initialState.players[initialState.you === 0 ? 1 : 0]?.name;
     this.hud = new HudView(app.screen.width, { human: meInit ?? 'Вы', opponent: otherInit ?? 'Соперник' });
     this.view.addChild(this.hud);
+    this.words = [
+      new WordsColumn('СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('СЛОВА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
+    ];
+    this.view.addChild(this.words[0], this.words[1]);
     // Нажатие на панель игроков — список слов партии и толкования (Викисловарь).
     this.hud.eventMode = 'static';
     this.hud.cursor = 'pointer';
@@ -233,8 +245,14 @@ export class OnlineGameScene {
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
+    this.hud.setStatusOnly(layout.wordsLeft !== undefined);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
+    this.words.forEach((col, i) => {
+      const r = i === 0 ? layout.wordsLeft : layout.wordsRight;
+      col.visible = r !== undefined;
+      if (r !== undefined) col.layout(r.x, r.y, r.w, r.h);
+    });
     this.controlWidth = layout.controlWidth;
     this.btnCancel.setWidth(layout.controlWidth);
     this.btnPass.setWidth(layout.controlWidth);
@@ -259,6 +277,25 @@ export class OnlineGameScene {
     this.keyboard.position.set(layout.keyboardX, layout.keyboardY);
     this.view.addChild(this.unfitNotice);
     this.unfitNotice.update(width, height, layout.fits ? null : (layout.unfitReason ?? 'board-too-wide'));
+  }
+
+  /** Только для съёмки скриншотов: привести кадр в заданное состояние. */
+  applyShot(spec: ShotSpec, room: ShotRoom): void {
+    this.selection.reset();
+    this.keyboard.visible = false;
+    if (spec.state === 'cell') {
+      for (let r = 0; r < this.state.size && this.selection.snapshot.phase === 'idle'; r++) {
+        for (let c = 0; c < this.state.size && this.selection.snapshot.phase === 'idle'; c++) this.selection.tapCell(r, c);
+      }
+      this.keyboard.visible = true;
+    } else if (spec.state === 'word' && room.pending !== null) {
+      this.selection.tapCell(room.pending.cell.row, room.pending.cell.col);
+      this.selection.chooseLetter(room.pending.letter);
+      for (const p of room.pending.path) this.selection.extendPath(p.row, p.col);
+    }
+    this.refresh();
+    if (spec.state === 'over' && room.gameOver !== null) this.showGameOver(room.gameOver);
+    markShotReady();
   }
 
   private wordsOpen = false;
@@ -311,6 +348,7 @@ export class OnlineGameScene {
     if (this.gameOverShown || !this.isMyTurn) return;
     this.dragActive = true;
     const cell = this.hitCell(e.global.x, e.global.y);
+    if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (!cell) return;
     const phase = this.selection.snapshot.phase;
     if (phase === 'building') {
@@ -473,6 +511,15 @@ export class OnlineGameScene {
     if (status === '' && this.state.status === 'playing') {
       status = this.isMyTurn ? 'Ваш ход' : 'Ход соперника';
     }
+    const seats = [this.state.you, this.state.you === 0 ? 1 : 0] as const;
+    const turnSide = this.state.status === 'playing' ? (this.isMyTurn ? 0 : 1) : -1;
+    for (const side of [0, 1] as const) {
+      const p = side === 0 ? me : other;
+      this.words[side].setPlayer(this.words[side].visible ? { name: p.name, score: p.score, active: turnSide === side } : null);
+      this.words[side].setEntries(
+        this.state.history.filter((h) => h.player === seats[side] && h.word !== '').map((h) => ({ word: h.word, points: h.points })),
+      );
+    }
     const word = snap.phase === 'building' && snap.path.length > 0 ? this.selection.currentWord() : '';
     const wordLabel = word === '' ? '' : word.toUpperCase() + '  +' + snap.path.length;
     if (!this.previewFits && wordLabel !== '') status = wordLabel;
@@ -501,6 +548,21 @@ export class OnlineGameScene {
     this.btnCancel.setEnabled(active);
     this.btnResign.setEnabled(!this.gameOverShown);
     this.updateTimers();
+    if (DBG) this.publishDebugCells();
+  }
+
+  /** ?dbg: центры пустых клеток рядом с буквами (куда можно ставить букву) — для проверки касаний. */
+  private publishDebugCells(): void {
+    const pts: number[][] = [];
+    const n = this.state.size;
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (this.board.get(r, c) !== '') continue;
+        const near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([rr, cc]) => rr! >= 0 && cc! >= 0 && rr! < n && cc! < n && this.board.get(rr!, cc!) !== '');
+        if (near) pts.push([Math.round(this.boardX + (c + 0.5) * this.boardCellSize), Math.round(this.boardView.position.y + (r + 0.5) * this.boardCellSize)]);
+      }
+    }
+    (window as unknown as Record<string, unknown>).__cells = pts;
   }
 
   private triggerShake(): void {
@@ -529,80 +591,30 @@ export class OnlineGameScene {
     this.gameOverShown = true;
     const you = this.state.you;
     sound.play(msg.winner === null ? 'draw' : msg.winner === you ? 'win' : 'lose');
-    if (msg.winner !== null && msg.winner === you) {
-      const word = bestWord(this.state.history, you);
-      setTimeout(() => {
-        if (this.destroyed) return;
-        letterSalute(this.view, this.app.screen.width, this.app.screen.height, word, this.boardCellSize);
-      }, 320);
-    }
     const winner = msg.winner;
     const over = gameOverText(winner === null ? null : winner === you ? 0 : 1, msg.reason);
-    const titleColor =
-      over.tone === 'success' ? palette().success : over.tone === 'danger' ? palette().danger : palette().text;
-    const width = this.app.screen.width;
-    const height = this.app.screen.height;
-    const overlay = new Container();
-    const dim = new Graphics();
-    dim.rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.55 });
-    overlay.addChild(dim);
-    const panelWidth = Math.min(320, width - 32);
-    const panelHeight = 220;
-    const panelX = (width - panelWidth) / 2;
-    const panelY = (height - panelHeight) / 2;
-    const panel = new Graphics();
-    panel.roundRect(panelX, panelY, panelWidth, panelHeight, 16).fill({ color: palette().panel });
-    overlay.addChild(panel);
-    const title = new ScrambleText(
-      {
-        text: over.title,
-        fontFamily: DISPLAY_FONT,
-        italic: true,
-        fontSize: 30,
-        maxWidth: panelWidth - 28,
-        color: titleColor,
-        dimColor: palette().textDim,
-        caretColor: titleColor,
-      },
-      this.app.ticker,
-    );
-    title.position.set(width / 2, panelY + 44);
-    overlay.addChild(title);
     const score = msg.scores[you] ?? 0;
     const opponentScore = msg.scores[you === 0 ? 1 : 0] ?? 0;
     const rating = msg.deltaRating[you] ?? 0;
     const chips = msg.deltaChips[you] ?? 0;
-    const details = new Text({
-      text:
-        score + ' : ' + opponentScore +
-        '\nРейтинг: ' + (rating >= 0 ? '+' : '') + rating +
-        (chips > 0 ? '  ·  +' + chips + ' фишек' : ''),
-      style: { fontFamily: UI_FONT, fontSize: 18, fill: palette().textDim, align: 'center', lineHeight: 26 },
+    const bw = bestWord(this.state.history, you);
+    const bestEntry = this.state.history.filter((h) => h.player === you && h.word === bw)[0];
+    const money = [over.reason, 'Рейтинг ' + (rating >= 0 ? '+' : '') + rating, chips > 0 ? '+' + chips + ' фишек' : '']
+      .filter((x) => x !== '')
+      .join(' · ');
+    const overlay = buildResultCard({
+      headline: over.headline,
+      tone: over.tone,
+      scores: [score, opponentScore],
+      names: ['Вы', 'Соперник'],
+      note: money,
+      best: bw !== '' && bestEntry !== undefined ? { word: bw, points: bestEntry.points } : null,
+      buttons: [{ caption: 'В меню', sfx: 'back', primary: true, onTap: () => setTimeout(() => this.callbacks.onMenu(), 0) }],
+      width: this.app.screen.width,
+      height: this.app.screen.height,
+      topInset: safeInsets().top,
+      ticker: this.app.ticker,
     });
-    details.anchor.set(0.5, 0);
-    details.position.set(width / 2, panelY + 84);
-    overlay.addChild(details);
-    if (over.reason !== '') {
-      const reason = new Text({
-        text: over.reason,
-        style: { fontFamily: UI_FONT, fontSize: 14, fill: palette().textDim },
-      });
-      reason.anchor.set(0.5);
-      reason.position.set(width / 2, panelY + 140);
-      overlay.addChild(reason);
-    }
-    const btnMenu = new Button({
-      caption: 'В меню',
-      sfx: 'back',
-      width: panelWidth - 44,
-      height: 48,
-      fontSize: 20,
-      onTap: () => {
-        setTimeout(() => this.callbacks.onMenu(), 0);
-      },
-    });
-    btnMenu.position.set(panelX + 22, panelY + 160);
-    overlay.addChild(btnMenu);
     this.gameOverOverlay = overlay;
     this.view.addChild(overlay);
   }

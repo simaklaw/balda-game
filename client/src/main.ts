@@ -1,33 +1,20 @@
 import { Application, Container, Graphics } from 'pixi.js';
 import { loadDawg } from './dict/dictionary';
-import { PLAYED_KEY, firstGameSelection, menuNote } from './game/firstRun';
 import { markShotReady, readShot, rng } from './shots';
+import { buildShotRoom } from './shotRoom';
+import type { GameNet } from './net/GameNet';
+import type { RoomState } from './net/protocol';
 import { renderStats } from './ui/redrawGate';
 import { createAdapter, fetchProfile, shouldShowInterstitial } from './platform';
 import { parseLaunchRoom } from './platform/social';
-import { loadAvatar } from './ui/avatar';
-import type { Texture } from 'pixi.js';
-import type { LeaderboardRow } from './platform';
-import { addResult, parseLeaderboard, serializeLeaderboard, LEADERBOARD_KEY } from './game/leaderboard';
-import type { LeaderboardEntry } from './game/leaderboard';
 import { setTheme } from './theme';
 import { palette, themeKind, pageBackground } from './theme';
 import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock } from './audio/Sound';
-import { GameScene, TIME_OFFER_SECONDS } from './ui/GameScene';
-import type { GameEconomy, GameSceneOptions } from './ui/GameScene';
-import { ECON, buyTime, claimQuest, enterTable, hintCost, settle, useHint } from './economy/econ';
-import type { Outcome, Session, Wallet } from './economy/econ';
-import { fmt } from './economy/tables';
-import type { Table } from './economy/tables';
-import { PROGRESS_KEY, applyGame, dayKey, ensureToday, leagueOf, parseProgress, questDone, serializeProgress } from './economy/progress';
-import type { Progress } from './economy/progress';
-import { WALLET_KEY, parseWallet, serializeWallet } from './economy/walletStore';
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
 import { OnlineGameScene } from './ui/OnlineGameScene';
 import { openFriendDialog } from './ui/FriendDialog';
-import { TablesScene } from './ui/TablesScene';
 
 interface Scene {
   view: Container;
@@ -73,6 +60,15 @@ async function bootstrap(): Promise<void> {
       last = { ...renderStats };
     }, 1000);
   }
+  // Тема: пока игрок не выбрал сам, следуем теме устройства (светлая/тёмная).
+  let themeExplicit = false;
+  const systemTheme = (): 'light' | 'dark' => {
+    try {
+      return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  };
   // Шрифты грузятся параллельно с инициализацией платформы.
   const fontsReady = loadFonts();
   const adapter = await createAdapter();
@@ -80,9 +76,10 @@ async function bootstrap(): Promise<void> {
 
   try {
     const saved = shot !== null ? (shot.theme === 'day' ? 'light' : 'dark') : await adapter.storage.get('balda.theme');
-    setTheme(saved === 'light' ? 'light' : 'dark');
+    themeExplicit = saved === 'light' || saved === 'dark';
+    setTheme(themeExplicit ? (saved === 'light' ? 'light' : 'dark') : systemTheme());
   } catch {
-    setTheme('dark');
+    setTheme(systemTheme());
   }
 
   const perfConfig = getPerformanceConfig();
@@ -221,155 +218,18 @@ async function bootstrap(): Promise<void> {
     next();
   };
 
-  // Локальный рейтинг: результат оффлайн-партии уходит в хранилище платформы
-  // (на Яндексе — облачные сейвы игрока), сбой не должен мешать игре.
-  const saveResult = (options: GameSceneOptions, score: number): void => {
-    if (firstRun) {
-      firstRun = false;
-      justFinishedFirst = true;
-      void adapter.storage.set(PLAYED_KEY, '1').catch(() => undefined);
-    }
-    const entry: LeaderboardEntry = {
-      score,
-      difficulty: options.difficulty,
-      boardSize: options.boardSize,
-      timeControl: options.timeControl,
-      date: new Date().toISOString(),
-    };
-    void (async () => {
-      try {
-        const entries = parseLeaderboard(await adapter.storage.get(LEADERBOARD_KEY));
-        await adapter.storage.set(LEADERBOARD_KEY, serializeLeaderboard(addResult(entries, entry)));
-      } catch {
-        /* рейтинг не критичен */
-      }
-      // Нативный лидерборд площадки (Яндекс): платформа сама хранит максимум.
-      const native = adapter.leaderboards;
-      if (native !== undefined) {
-        try {
-          await native.submitScore(score);
-        } catch {
-          /* без нативного лидерборда играем дальше */
-        }
-      }
-    })();
-  };
-
-  // Первая партия — 3×3 и лёгкий бот; после неё один раз предлагаем 5×5.
-  let firstRun = true;
+  // Смена темы устройства в меню применяется сразу, посреди партии — после неё.
   try {
-    firstRun = shot === null && (await adapter.storage.get(PLAYED_KEY)) === null;
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+      if (!themeExplicit && scene instanceof MenuScene) showMenu();
+    });
   } catch {
-    firstRun = false;
+    /* старый браузер: тема определится при следующем показе меню */
   }
-  let justFinishedFirst = false;
 
-  // Кошелёк: фишки хранятся в хранилище платформы; повреждённые данные → стартовый кошелёк.
-  let wallet: Wallet = parseWallet(null);
-  try {
-    wallet = parseWallet(await adapter.storage.get(WALLET_KEY));
-  } catch {
-    /* без хранилища играем со стартовым кошельком */
-  }
-  // Прогресс: эло против бота, лига, серия и задание дня (сбрасывается по дате).
-  const today = (): string => dayKey(new Date());
-  let progress: Progress = parseProgress(null, today());
-  try {
-    progress = parseProgress(await adapter.storage.get(PROGRESS_KEY), today());
-  } catch {
-    /* без хранилища — новый прогресс */
-  }
-  const saveProgress = (): void => {
-    void adapter.storage.set(PROGRESS_KEY, serializeProgress(progress)).catch(() => undefined);
-  };
-  let session: Session | null = null;
-  const saveWallet = (): void => {
-    void adapter.storage.set(WALLET_KEY, serializeWallet(wallet)).catch(() => undefined);
-  };
-
-  /** Итог ставки: начисление ровно один раз; строка для окна итога. */
-  const settleGame = (outcome: Outcome): string | null => {
-    if (session === null || session.stake === 0) return null;
-    const stake = session.stake;
-    const r = settle(wallet, session, outcome);
-    if (!r.ok) return null;
-    wallet = r.wallet;
-    session = r.session;
-    saveWallet();
-    return outcome === 'win' ? '+' + fmt(stake * 2) + ' фишек' : outcome === 'draw' ? 'ставка возвращена' : '−' + fmt(stake) + ' фишек';
-  };
-
-  /** Цены и списание подсказок/времени; в свободной игре (без сессии) всё бесплатно. */
-  const economy: GameEconomy = {
-    hintCost: () => (session === null ? 0 : hintCost(session)),
-    spendHint: () => {
-      if (session === null) return true;
-      const r = useHint(wallet, session);
-      if (!r.ok) return false;
-      wallet = r.wallet;
-      session = r.session;
-      saveWallet();
-      return true;
-    },
-    timeCost: (i) => (session === null ? 0 : (ECON.timeOffers[i]?.p ?? 0)),
-    spendTime: (i) => {
-      if (session === null) return TIME_OFFER_SECONDS[i] ?? 0;
-      const r = buyTime(wallet, session, i, true);
-      if (!r.ok) return 0;
-      wallet = r.wallet;
-      saveWallet();
-      return r.seconds;
-    },
-  };
-
-  const startGame = (options: GameSceneOptions): void => {
-    setScene(
-      new GameScene(app, options, {
-        economy,
-        onMenu: () => void afterGameOver(showMenu),
-        resignNote: () => (session !== null && !session.settled ? `Ставка ${session.stake} ф. не вернётся.` : ''),
-        onResign: (score, words) => {
-          saveResult(options, score);
-          progress = applyGame(progress, { outcome: 'loss', difficulty: options.difficulty, score, words }, today());
-          saveProgress();
-          settleGame('loss');
-          showMenu();
-        },
-        onRestart: (nextOptions) => void afterGameOver(() => restartGame(nextOptions)),
-        onGameOver: (score, outcome, words) => {
-          saveResult(options, score);
-          progress = applyGame(progress, { outcome, difficulty: options.difficulty, score, words }, today());
-          saveProgress();
-          return settleGame(outcome);
-        },
-      }),
-    );
-  };
-
-  /** Вход за стол: ставка списывается один раз; без средств партия не начинается. */
-  const playAtStake = (options: GameSceneOptions): boolean => {
-    const stake = options.stake ?? 0;
-    const entered = enterTable(wallet, stake);
-    if (!entered.ok) return false;
-    wallet = entered.wallet;
-    session = entered.session;
-    saveWallet();
-    startGame(options);
-    return true;
-  };
-
-  /** «Ещё раз»: ставка списывается заново и проверяется достаточность. */
-  const restartGame = (options: GameSceneOptions): void => {
-    if (!playAtStake(options)) showTables();
-  };
-
-  // Профиль площадки: имя сразу, аватар догружается и подхватывается следующей партией.
+  // Профиль площадки: имя сразу.
   const profile = await fetchProfile(adapter);
   const playerName = profile?.name ?? 'Игрок';
-  let playerAvatar: Texture | null = null;
-  void loadAvatar(profile?.avatarUrl).then((texture) => {
-    playerAvatar = texture;
-  });
   // Комната из ссылки-приглашения: открываем лобби и входим один раз.
   let launchRoom: string | null = null;
   try {
@@ -384,6 +244,21 @@ async function bootstrap(): Promise<void> {
     return code;
   };
 
+  /** Онлайн-партия: по её окончании выходим в меню (с рекламой между партиями). */
+  const startOnline = (net: GameNet, state: RoomState): void =>
+    setScene(
+      new OnlineGameScene(app, net, state, {
+        onMenu: () => {
+          net.close();
+          void afterGameOver(showMenu);
+        },
+      }),
+    );
+
+  const showFriend = (): void => {
+    openFriendDialog({ name: playerName, dawg, onReady: startOnline });
+  };
+
   const showLobby = (): void => {
     setScene(
       new LobbyScene(
@@ -392,30 +267,8 @@ async function bootstrap(): Promise<void> {
         adapter.storage,
         {
           onBack: showMenu,
-          // Временный тестовый режим: партия с другом по кодам, без сервера и без ставок.
-          onFriend: () =>
-            openFriendDialog({
-              name: playerName,
-              dawg,
-              onReady: (net, state) =>
-                setScene(
-                  new OnlineGameScene(app, net, state, {
-                    onMenu: () => {
-                      net.close();
-                      showMenu();
-                    },
-                  }),
-                ),
-            }),
-          onGameStarted: (net, state) =>
-            setScene(
-              new OnlineGameScene(app, net, state, {
-                onMenu: () => {
-                  net.close();
-                  showMenu();
-                },
-              }),
-            ),
+          onFriend: showFriend,
+          onGameStarted: startOnline,
         },
         adapter.id,
         {
@@ -427,108 +280,46 @@ async function bootstrap(): Promise<void> {
     );
   };
 
-  /** Награда за задание дня: ровно один раз. */
-  const claimReward = (): void => {
-    progress = ensureToday(progress, today());
-    const q = progress.quest;
-    if (questDone(q) && !q.claimed) {
-      const r = claimQuest(wallet, { id: q.date, claimed: q.claimed }, q.reward);
-      if (r.ok) {
-        wallet = r.wallet;
-        progress = { ...progress, quest: { ...q, claimed: true } };
-        saveWallet();
-        saveProgress();
-      }
-    }
-    showTables();
+  const syncSystemTheme = (): void => {
+    if (themeExplicit || systemTheme() === themeKind()) return;
+    setTheme(systemTheme());
+    app.renderer.background.color = palette().bg;
+    drawBackdrop();
+    document.body.style.background = cssBackground();
+    document.documentElement.style.background = cssBackground();
   };
-
-  const showTables = (): void => {
-    progress = ensureToday(progress, today());
+  const showMenu = (): void => {
+    syncSystemTheme();
+    // Видимость состояния словаря в подвале меню.
+    const dictInfo =
+      loaded.source === 'full' ? 'Словарь: ' + loaded.size.toLocaleString('ru-RU') + ' слов' : 'Словарь: ограниченный';
     setScene(
-      new TablesScene(app, wallet.coins, { elo: progress.elo, league: leagueOf(progress.elo), quest: progress.quest }, {
-        onBack: showMenu,
-        onClaim: claimReward,
-        onPlay: (table: Table) => {
-          const ok = playAtStake({
-            dawg,
-            difficulty: table.difficulty,
-            boardSize: table.boardSize,
-            timeControl: 'classic',
-            stake: table.stake,
-            playerName,
-            playerAvatar,
-          });
-          if (!ok) showTables();
+      new MenuScene(
+        app,
+        {
+          onFriend: showFriend,
+          onQuick: showLobby,
+          onThemeChange: () => {
+            app.renderer.background.color = palette().bg;
+            drawBackdrop();
+            document.body.style.background = cssBackground();
+            document.documentElement.style.background = cssBackground();
+            themeExplicit = true;
+            void adapter.storage.set('balda.theme', themeKind());
+            showMenu();
+          },
         },
-      }),
+        dictInfo,
+      ),
     );
   };
-
-  const showMenu = (): void => {
-    void (async () => {
-      let leaderboard: LeaderboardEntry[] = [];
-      try {
-        leaderboard = parseLeaderboard(await adapter.storage.get(LEADERBOARD_KEY));
-      } catch {
-        /* пустой рейтинг лучше сломанного меню */
-      }
-      // Топ нативного лидерборда площадки (Яндекс), если он доступен.
-      let nativeTop: LeaderboardRow[] = [];
-      const native = adapter.leaderboards;
-      if (native !== undefined) {
-        try {
-          nativeTop = (await native.getTopScores(10)) ?? [];
-        } catch {
-          nativeTop = [];
-        }
-      }
-      const note = menuNote(firstRun, justFinishedFirst);
-      justFinishedFirst = false;
-      // Видимость состояния словаря в подвале меню.
-      const dictInfo =
-        loaded.source === 'full'
-          ? 'Словарь: ' + loaded.size.toLocaleString('ru-RU') + ' слов'
-          : 'Словарь: ограниченный';
-      setScene(
-        new MenuScene(
-          app,
-          {
-            onStart: (chosen) => {
-              const selection = firstGameSelection(chosen, firstRun);
-              session = null; // свободная игра: без ставки
-              startGame({
-                dawg,
-                difficulty: selection.difficulty,
-                boardSize: selection.boardSize,
-                timeControl: selection.timeControl,
-                playerName,
-                playerAvatar,
-              });
-            },
-            onThemeChange: () => {
-              app.renderer.background.color = palette().bg;
-              drawBackdrop();
-              document.body.style.background = cssBackground();
-  document.documentElement.style.background = cssBackground();
-              void adapter.storage.set('balda.theme', themeKind());
-              showMenu();
-            },
-            onOnline: showLobby,
-            onTables: showTables,
-          },
-          leaderboard,
-          nativeTop,
-          note ?? dictInfo,
-        ),
-      );
-    })();
-  };
   if (shot !== null && shot.screen === 'game') {
-    startGame({ dawg, difficulty: 'easy', boardSize: 5, timeControl: 'classic', playerName: 'Игрок', playerAvatar: null, shot });
+    const room = buildShotRoom(shot, dawg);
+    const online = new OnlineGameScene(app, room.net, room.state, { onMenu: () => undefined });
+    setScene(online);
+    queueMicrotask(() => online.applyShot(shot, room));
   } else if (shot !== null) {
-    if (shot.screen === 'tables') showTables();
-    else showMenu();
+    showMenu();
     markShotReady();
   } else if (launchRoom !== null) showLobby();
   else showMenu();

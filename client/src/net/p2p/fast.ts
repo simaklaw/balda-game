@@ -3,9 +3,9 @@ import { parseServerMessage } from '../protocol';
 import { HostGame } from './hostGame';
 import { RTC_CONFIG, candidateSummary } from './link';
 import type { LinkEvents } from './link';
-import { formatRoomCode, makeRoomCode, normalizeRoomCode, openRelay } from './room';
+import { ChunkAssembler, chunkPayload, formatRoomCode, makeRoomCode, normalizeRoomCode, openRelay } from './room';
 import type { Relay, RelayMsg } from './room';
-import type { ClientMessage, GameNet, GameNetHandlers } from './types';
+import type { ClientMessage, GameNet, GameNetHandlers, ServerMessage } from './types';
 
 /**
  * Быстрая игра с другом: хост показывает короткий код комнаты, гость вводит его.
@@ -16,6 +16,10 @@ import type { ClientMessage, GameNet, GameNetHandlers } from './types';
 
 const CONNECT_TIMEOUT_MS = 45000;
 const FLUSH_MS = 250;
+/** Через сколько после предложения хост переходит на запасной путь (через сервис обмена), если канал не поднялся. */
+const FALLBACK_MS = 10000;
+let chunkSeq = 0;
+const nextId = (): string => Date.now().toString(36) + (chunkSeq++).toString(36);
 
 export interface FastRoom {
   /** Код для показа (формат XXXX-XXXX); для гостя — тот, что он ввёл. */
@@ -136,7 +140,10 @@ export function startFastHost(name: string, dawg: Dawg, ev: LinkEvents): FastRoo
   let guestName = '';
   let started = false;
   let timeout: ReturnType<typeof setTimeout> | null = null;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
+  let viaRelay = false;
+  const assembler = new ChunkAssembler();
 
   const relay = openRelay(
     raw,
@@ -152,41 +159,66 @@ export function startFastHost(name: string, dawg: Dawg, ev: LinkEvents): FastRoo
         guestName = m.name ?? guestName;
         await neg.setRemote({ type: 'answer', sdp: m.sdp });
       } else if (m.k === 'ice' && neg !== null) await neg.addRemote(m.c);
+      else if (m.k === 'd' && viaRelay) {
+        const text = assembler.push(m);
+        if (text !== null) game?.onGuestRaw(text);
+      }
     },
     () => ev.onStatus('Нет связи с сервисом обмена (ntfy.sh). Используйте вкладку «Вручную»', 'error'),
     (line) => ev.onLog?.(line),
   );
 
+  /** Партия начинается: комната в браузере хоста, ходы гостя приходят по каналу или через сервис обмена. */
+  function startGame(sendToGuest: (m: ServerMessage) => void): void {
+    started = true;
+    if (timeout !== null) clearTimeout(timeout);
+    if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+    const g = new HostGame({
+      dawg,
+      hostName: name,
+      guestName: guestName === '' ? 'Гость' : guestName,
+      sendToGuest,
+    });
+    game = g;
+    ev.onReady(g.hostNet, g.hostState);
+  }
+
+  /** Запасной путь: прямой канал не поднялся (мобильные сети режут UDP) — играем через сервис обмена. */
+  function fallbackToRelay(): void {
+    if (started || closed) return;
+    viaRelay = true;
+    ev.onLog?.('прямой канал не поднялся — играем через сервис-посредник');
+    neg?.close();
+    ev.onStatus('Связь установлена (через сервис-посредник)', 'ok');
+    startGame((msg) => {
+      for (const part of chunkPayload('h', JSON.stringify(msg), nextId())) relay.send(part);
+    });
+  }
+
   async function begin(name0: string): Promise<void> {
     guestName = name0;
     ev.onStatus('Друг вошёл, соединяю…', 'info');
     const n = new Negotiator(relay, 'h', ev, () => {
-      if (!started) ev.onStatus(failText(n), 'error');
-      else game?.onGuestGone();
+      if (!started) fallbackToRelay();
+      else if (!viaRelay) game?.onGuestGone();
     });
     neg = n;
     const dc = n.pc.createDataChannel('balda', { ordered: true });
     dc.onopen = () => {
       if (started) return;
-      started = true;
-      if (timeout !== null) clearTimeout(timeout);
       ev.onStatus('Связь установлена', 'ok');
-      const g = new HostGame({
-        dawg,
-        hostName: name,
-        guestName: guestName === '' ? 'Гость' : guestName,
-        sendToGuest: (msg) => {
-          if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
-        },
+      startGame((msg) => {
+        if (dc.readyState === 'open') dc.send(JSON.stringify(msg));
       });
-      game = g;
       dc.onmessage = (me) => {
-        if (typeof me.data === 'string') g.onGuestRaw(me.data);
+        if (typeof me.data === 'string') game?.onGuestRaw(me.data);
       };
-      ev.onReady(g.hostNet, g.hostState);
       relay.close();
     };
-    dc.onclose = () => game?.onGuestGone();
+    dc.onclose = () => {
+      if (!viaRelay) game?.onGuestGone();
+    };
+    fallbackTimer = setTimeout(fallbackToRelay, FALLBACK_MS);
     timeout = setTimeout(() => {
       if (!started && !closed) ev.onStatus(failText(n), 'error');
     }, CONNECT_TIMEOUT_MS);
@@ -199,6 +231,7 @@ export function startFastHost(name: string, dawg: Dawg, ev: LinkEvents): FastRoo
     close(): void {
       closed = true;
       if (timeout !== null) clearTimeout(timeout);
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
       relay.close();
       neg?.close();
       game?.dispose();
@@ -217,16 +250,23 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
   let helloTimer: ReturnType<typeof setInterval> | null = null;
   let handlers: GameNetHandlers = { onMessage: () => undefined };
   let channel: RTCDataChannel | null = null;
+  let viaRelay = false;
+  const assembler = new ChunkAssembler();
 
   const net: GameNet = {
     setHandlers: (next) => {
       handlers = { ...handlers, ...next };
     },
     send: (msg: ClientMessage) => {
-      if (channel?.readyState === 'open') channel.send(JSON.stringify(msg));
+      if (viaRelay) {
+        for (const part of chunkPayload('g', JSON.stringify(msg), nextId())) relay.send(part);
+      } else if (channel?.readyState === 'open') channel.send(JSON.stringify(msg));
     },
     reconnect: () => Promise.resolve(false),
-    close: () => neg?.close(),
+    close: () => {
+      neg?.close();
+      relay.close();
+    },
   };
 
   const sayHello = (): void => relay.send({ from: 'g', k: 'hello', name });
@@ -248,8 +288,8 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
         gotOffer = true;
         ev.onStatus('Комната найдена, соединяю…', 'info');
         const n = new Negotiator(relay, 'g', ev, () => {
-          if (!ready) ev.onStatus(failText(n), 'error');
-          else handlers.onClose?.();
+          // До начала партии сбой прямого канала — не ошибка: хост сам переключится на запасной путь.
+          if (ready && !viaRelay) handlers.onClose?.();
         });
         neg = n;
         n.pc.ondatachannel = (de) => {
@@ -258,6 +298,7 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
             if (typeof me.data !== 'string') return;
             const msg = parseServerMessage(me.data);
             if (msg === null) return;
+            if (viaRelay) return;
             if (!ready) {
               if (msg.type === 'joined') {
                 ready = true;
@@ -270,7 +311,9 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
             }
             handlers.onMessage(msg);
           };
-          channel.onclose = () => handlers.onClose?.();
+          channel.onclose = () => {
+            if (!viaRelay) handlers.onClose?.();
+          };
         };
         timeout = setTimeout(() => {
           if (!ready && !closed) ev.onStatus(failText(n), 'error');
@@ -279,6 +322,21 @@ export function startFastGuest(name: string, codeInput: string, ev: LinkEvents):
         await n.pc.setLocalDescription(await n.pc.createAnswer());
         relay.send({ from: 'g', k: 'answer', sdp: n.pc.localDescription?.sdp ?? '', name });
       } else if (m.k === 'ice' && neg !== null) await neg.addRemote(m.c);
+      else if (m.k === 'd') {
+        const text = assembler.push(m);
+        const msg = text === null ? null : parseServerMessage(text);
+        if (msg === null) return;
+        if (!ready) {
+          if (msg.type !== 'joined') return;
+          ready = true;
+          viaRelay = true;
+          if (timeout !== null) clearTimeout(timeout);
+          neg?.close();
+          ev.onLog?.('играем через сервис-посредник');
+          ev.onStatus('Связь установлена (через сервис-посредник)', 'ok');
+          ev.onReady(net, msg.state);
+        } else if (viaRelay) handlers.onMessage(msg);
+      }
     },
     () => ev.onStatus('Нет связи с сервисом обмена (ntfy.sh). Используйте вкладку «Вручную»', 'error'),
     (line) => ev.onLog?.(line),

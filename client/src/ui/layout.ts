@@ -21,6 +21,13 @@ export interface GameLayoutInput {
 /** Раскладка ветки до добавления центральной колонки. */
 type BranchLayout = Omit<GameLayout, 'columnX' | 'columnW' | 'stripY'>;
 
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'desktop';
 
 export interface GameLayout {
@@ -55,7 +62,14 @@ export interface GameLayout {
   stripY: number;
   fits: boolean;
   unfitReason: 'board-too-tall' | 'board-too-wide' | null;
+  /** Колонки слов игроков по бокам (есть только там, где хватает места без ужимания поля). */
+  wordsLeft?: Rect;
+  wordsRight?: Rect;
 }
+
+/** Ширина колонки слов у телефона в альбомной ориентации. */
+export const WORDS_W_LANDSCAPE = 92;
+const WORDS_GAP = 8;
 
 /** Минимальный тап-таргет клавиши в узкой колонке. */
 export const MIN_KEY_W = 28;
@@ -187,14 +201,32 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
   if (innerW >= DESKTOP_MIN_W && innerH >= DESKTOP_MIN_H) {
     return layoutDesktop(input);
   }
-  const base =
+  let base: BranchLayout =
     innerW > innerH && innerH >= 340
       ? layoutLandscapeWide(input)
       : innerW > innerH
         ? layoutLandscapeCompact(input)
         : layoutPortrait(input, keyboardHeight, controlCount);
+  let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight'> = {};
+  if (base.orientation === 'landscape-wide') {
+    // Колонки слов по краям — только если поле при этом не уменьшается и клавиатура влезает.
+    const edge = WORDS_W_LANDSCAPE + WORDS_GAP;
+    const narrowed = layoutLandscapeWide(
+      { ...input, insets: { ...insets, left: insets.left + edge, right: insets.right + edge } },
+      0.62,
+    );
+    if (narrowed.fits && narrowed.cellSize >= base.cellSize) {
+      base = narrowed;
+      const top = insets.top + 56;
+      const h = Math.max(0, height - top - insets.bottom - 12);
+      words = {
+        wordsLeft: { x: insets.left + 12, y: top, w: WORDS_W_LANDSCAPE, h },
+        wordsRight: { x: width - insets.right - 12 - WORDS_W_LANDSCAPE, y: top, w: WORDS_W_LANDSCAPE, h },
+      };
+    }
+  }
   const stripY = base.orientation === 'portrait' && (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1;
-  return { ...base, columnX: 0, columnW: width, stripY };
+  return { ...base, ...words, columnX: 0, columnW: width, stripY };
 }
 
 /**
@@ -223,6 +255,21 @@ function layoutDesktop(input: GameLayoutInput): GameLayout {
     columnX,
     columnW: colW,
     stripY: (input.stripHeight ?? 0) > 0 ? insets.top + HUD_RESERVED : -1,
+    ...desktopWords(input, columnX, colW),
+  };
+}
+
+/** Колонки слов по бокам центральной колонки; нет места — нет колонок. */
+function desktopWords(input: GameLayoutInput, columnX: number, colW: number): Pick<GameLayout, 'wordsLeft' | 'wordsRight'> {
+  const { width, height, insets } = input;
+  const room = columnX - insets.left - 32;
+  const w = Math.min(240, room);
+  if (w < 140) return {};
+  const y = insets.top + HUD_RESERVED;
+  const h = Math.max(0, height - y - insets.bottom - 16);
+  return {
+    wordsLeft: { x: columnX - 16 - w, y, w, h },
+    wordsRight: { x: Math.min(width - insets.right - w - 16, columnX + colW + 16), y, w, h },
   };
 }
 
@@ -303,12 +350,12 @@ function layoutPortrait(
   };
 }
 
-function layoutLandscapeWide(input: GameLayoutInput): BranchLayout {
+function layoutLandscapeWide(input: GameLayoutInput, boardShare = 0.46): BranchLayout {
   const { width, height, boardSize, insets, controlCount } = input;
   const innerW = width - insets.left - insets.right;
   const innerH = height - insets.top - insets.bottom;
   const availH = innerH - 72;
-  const availW = Math.floor(innerW * 0.46);
+  const availW = Math.floor(innerW * boardShare);
   const rawCell = Math.min(Math.floor(availH / boardSize), Math.floor(availW / boardSize));
 
   let boardFits = true;
