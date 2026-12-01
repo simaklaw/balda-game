@@ -186,7 +186,7 @@ export function contrastRatio(a: number, b: number): number {
 
 const INK = 0x1a1509;
 const IVORY = 0xf6efdc;
-/** Светлая подпись для средних заливок (жжёный апельсин): ярче слоновой кости, 5.9:1 на #A6480C. */
+/** Светлая подпись для средних заливок: ярче слоновой кости (запасной вариант). */
 const PAPER = 0xfff8f0;
 
 /**
