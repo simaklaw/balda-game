@@ -1,3 +1,4 @@
+import { announce, mapKey } from '../a11y';
 import { Application, Container, Rectangle, Text } from 'pixi.js';
 import { minWordLengthFor, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
@@ -228,6 +229,7 @@ export class OnlineGameScene {
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
     window.addEventListener('resize', this.onResize);
+    window.addEventListener('keydown', this.onKey);
     app.ticker.add(this.onTicker);
     this.refresh();
   }
@@ -245,11 +247,14 @@ export class OnlineGameScene {
       keyboardHeight: keyboardMetricsFor(width - insets.left - insets.right, PORTRAIT_ROWS).height,
       controlCount: 4,
     });
-    this.hud.setStatusOnly(layout.wordsLeft !== undefined);
+    this.sideMode = layout.wordsLeft !== undefined;
+    this.hud.setStatusOnly(this.sideMode, layout.orientation === 'desktop' ? Math.max(8, layout.timerY - 26) : 8);
     this.hud.layout(layout.columnW);
     this.hud.position.set(layout.columnX, layout.hudY);
     this.words.forEach((col, i) => {
-      const r = i === 0 ? layout.wordsLeft : layout.wordsRight;
+      const below = layout.wordsBelow;
+      const r = this.sideMode ? (i === 0 ? layout.wordsLeft : layout.wordsRight) : (i === 0 ? below?.left : below?.right);
+      this.stripMode = !this.sideMode && below !== undefined;
       col.visible = r !== undefined;
       if (r !== undefined) col.layout(r.x, r.y, r.w, r.h);
     });
@@ -325,7 +330,13 @@ export class OnlineGameScene {
     this.dragActive = false;
   };
 
+  /** Колонки слов по бокам доски (с карточками игроков). */
+  private sideMode = false;
+  /** Колонки слов под доской в портрете. */
+  private stripMode = false;
+
   private onTicker = (): void => {
+    if (this.stripMode) for (const col of this.words) col.visible = !this.keyboard.visible;
     this.updateTimers();
     this.tickPop();
   };
@@ -359,6 +370,18 @@ export class OnlineGameScene {
     }
     this.refresh();
   }
+
+  /** Физическая клавиатура: буква, Enter — «OK», Esc/Backspace — отмена. */
+  private onKey = (e: KeyboardEvent): void => {
+    if (this.destroyed || this.gameOverShown || e.repeat) return;
+    const action = mapKey(e);
+    if (action === null) return;
+    if (action.kind === 'letter') {
+      if (this.keyboard.visible) this.onLetter(action.letter);
+    } else if (action.kind === 'submit') this.onSubmit();
+    else this.onCancel();
+    e.preventDefault();
+  };
 
   private onCancel(): void {
     this.selection.reset();
@@ -515,7 +538,8 @@ export class OnlineGameScene {
     const turnSide = this.state.status === 'playing' ? (this.isMyTurn ? 0 : 1) : -1;
     for (const side of [0, 1] as const) {
       const p = side === 0 ? me : other;
-      this.words[side].setPlayer(this.words[side].visible ? { name: p.name, score: p.score, active: turnSide === side } : null);
+      this.words[side].setPlayer(this.sideMode ? { name: p.name, score: p.score, active: turnSide === side } : null);
+      if (!this.sideMode) this.words[side].setTitle(p.name.toUpperCase());
       this.words[side].setEntries(
         this.state.history.filter((h) => h.player === seats[side] && h.word !== '').map((h) => ({ word: h.word, points: h.points })),
       );
@@ -523,6 +547,7 @@ export class OnlineGameScene {
     const word = snap.phase === 'building' && snap.path.length > 0 ? this.selection.currentWord() : '';
     const wordLabel = word === '' ? '' : word.toUpperCase() + '  +' + snap.path.length;
     if (!this.previewFits && wordLabel !== '') status = wordLabel;
+    announce(status === '' ? '' : `${status}. Счёт ${me.score}:${other.score}`);
     this.hud.update(
       me.score,
       other.score,
@@ -648,6 +673,7 @@ export class OnlineGameScene {
     this.app.stage.off('pointerup', this.stageUp);
     this.app.stage.off('pointerupoutside', this.stageUp);
     window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('keydown', this.onKey);
     this.view.destroy({ children: true });
   }
 }

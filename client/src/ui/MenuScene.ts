@@ -210,9 +210,9 @@ export class MenuScene {
     this.footer.position.set((left + right) / 2, height - insets.bottom - 8);
     const landscape = width > height * 1.1;
     const s = Math.min(1, Math.max(0.55, availH / 720));
-    const bigH = Math.round(60 * s);
-    const midH = Math.round(52 * s);
-    const smallH = Math.round(44 * s);
+    const bigH = Math.max(48, Math.round(60 * s));
+    const midH = Math.max(44, Math.round(52 * s));
+    const smallH = Math.max(40, Math.round(44 * s));
     const gap = Math.round(12 * s);
     if (landscape) {
       const colW = Math.min(340, Math.floor((right - left - 48) / 2));

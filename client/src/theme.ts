@@ -46,7 +46,7 @@ const ACCENT = {
   hot: 0xff7a18,
   hot2: 0xff9a45,
   hotDk: 0xd95f08,
-  day: 0xb85410,
+  day: 0xa6480c,
   day2: 0xd06a1c,
   dayDk: 0x8f3f08,
 } as const;
@@ -186,7 +186,7 @@ export function contrastRatio(a: number, b: number): number {
 
 const INK = 0x1a1509;
 const IVORY = 0xf6efdc;
-/** Светлая подпись для средних заливок (жжёный апельсин): ярче слоновой кости, 4.87:1 на #B85410. */
+/** Светлая подпись для средних заливок (жжёный апельсин): ярче слоновой кости, 5.9:1 на #A6480C. */
 const PAPER = 0xfff8f0;
 
 /**
