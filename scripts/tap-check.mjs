@@ -39,7 +39,7 @@ async function probe(page, tag, tap) {
     await page.screenshot({ timeout: 90000, path: `${out}/${tag}-${++i}-tap-${x}x${y}.png` });
     const st = await dbgState(page, x, y);
     note(`[${tag}] tap ${x},${y}: ` + JSON.stringify(st));
-    if (!st.cell) { bad++; note(`[${tag}] FAIL: касание ${x},${y} не дошло до поля`); }
+    if (!st.cell || String(st.cell).endsWith('null')) { bad++; note(`[${tag}] FAIL: касание ${x},${y} не дошло до поля`); }
   }
 }
 
