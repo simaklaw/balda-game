@@ -113,7 +113,7 @@ export class MenuScene {
       width: 96,
       height: 44,
       color: palette().panel,
-      fontSize: 14,
+      fontSize: 13,
       onTap: () => this.showRules(),
     });
     this.btnSound = new Button({
@@ -122,7 +122,7 @@ export class MenuScene {
       width: 96,
       height: 44,
       color: palette().panel,
-      fontSize: 14,
+      fontSize: 13,
       sfx: 'none',
       onTap: () => {
         sound.setEnabled(!sound.enabled);
@@ -136,7 +136,7 @@ export class MenuScene {
       width: 96,
       height: 44,
       color: palette().panel,
-      fontSize: 14,
+      fontSize: 13,
       sfx: 'none',
       onTap: () => {
         const next = themeKind() === 'dark' ? 'light' : 'dark';
@@ -256,11 +256,12 @@ export class MenuScene {
     this.btnQuick.setHeight(midH);
     this.btnQuick.position.set(x0, y);
     y += midH + gap;
-    const w = Math.floor((colW - gap * 2) / 3);
+    const rowGap = Math.min(gap, 8);
+    const w = Math.floor((colW - rowGap * 2) / 3);
     [this.btnRules, this.btnSound, this.btnTheme].forEach((b, i) => {
       b.setWidth(w);
       b.setHeight(smallH);
-      b.position.set(x0 + i * (w + gap), y);
+      b.position.set(x0 + i * (w + rowGap), y);
     });
   }
 
