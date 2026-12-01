@@ -42,8 +42,6 @@ export class HudView extends Container {
   private turn: 'human' | 'opponent' | null = null;
   /** Карточки игроков живут в колонках слов по бокам: здесь остаётся только строка статуса. */
   private statusOnly = false;
-  /** Карточки игроков живут в колонках слов по бокам: здесь остаётся только строка статуса. */
-  private statusOnly = false;
 
   constructor(width: number, labels: HudLabels = {}) {
     super();
@@ -51,10 +49,10 @@ export class HudView extends Container {
       new Text({ text, style: { fontFamily: UI_FONT, fontSize: 13, fontWeight: '600', fill: color } });
     const score = (color: number): TabularNumber => new TabularNumber(26, color);
     this.humanName = name(labels.human ?? 'Вы', palette().player);
-    this.opponentName = name(labels.opponent ?? 'Бот', palette().ai);
+    this.opponentName = name(labels.opponent ?? 'Соперник', palette().ai);
     this.humanScore = score(palette().text);
     this.opponentScore = score(palette().text);
-    this.fullNames = [labels.human ?? 'Вы', labels.opponent ?? 'Бот'];
+    this.fullNames = [labels.human ?? 'Вы', labels.opponent ?? 'Соперник'];
     const initial = (text: string): Text =>
       new Text({ text: [...text.trim()][0]?.toUpperCase() ?? '?', style: { fontFamily: LETTER_FONT, fontSize: 16, fontWeight: '700', fill: palette().letterText } });
     this.humanInitial = initial(this.fullNames[0]);
