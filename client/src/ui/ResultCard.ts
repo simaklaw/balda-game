@@ -13,6 +13,10 @@ export interface ResultCardOptions {
   names: readonly [string, string];
   /** Строка под счётом: причина, рейтинг, фишки. */
   note: string;
+  /** Таблица итогов: сколько слов составил каждый, [вы, соперник]. */
+  stats?: { words: readonly [number, number] };
+  /** Изменение рейтинга — «набегает» от нуля; null — не показывать. */
+  rating?: number | null;
   /** Лучшее слово игрока (показывается только при победе или если есть слова). */
   best: { word: string; points: number } | null;
   buttons: readonly { caption: string; sfx: 'play' | 'back'; primary: boolean; onTap: () => void }[];
@@ -22,6 +26,8 @@ export interface ResultCardOptions {
   ticker: Ticker;
 }
 
+/** Корона победителя: тёплое золото, не зависящее от темы. */
+const CROWN = 0xe8b23a;
 const easeOut = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const seg = (t: number, start: number, dur: number): number => Math.min(1, Math.max(0, (t - start) / dur));
 
@@ -112,7 +118,8 @@ export function buildResultCard(o: ResultCardOptions): Container {
   const colon = new Text({ text: ':', style: { fontFamily: DISPLAY_FONT, fontSize: 36, fill: P.textDim } });
   const colX = cardW / 2;
   const colGap = 66;
-  const scoreCy = y + 30;
+  const crownSide: 0 | 1 | null = youWin ? 0 : oppWin ? 1 : null;
+  const scoreCy = y + 30 + (crownSide === null ? 0 : 18);
   scoreYou.anchor.set(0.5);
   scoreOpp.anchor.set(0.5);
   colon.anchor.set(0.5);
@@ -127,6 +134,42 @@ export function buildResultCard(o: ResultCardOptions): Container {
   nameYou.position.set(colX - colGap, scoreCy + 36);
   nameOpp.position.set(colX + colGap, scoreCy + 36);
   y = scoreCy + 36 + 22;
+
+  // Корона над счётом победителя.
+  const crown = new Graphics();
+  if (crownSide !== null) {
+    const cx = colX + (crownSide === 0 ? -colGap : colGap);
+    const cy = scoreCy - 27 - 14;
+    crown
+      .poly([-13, 7, -15, -7, -7, -1, 0, -9, 7, -1, 15, -7, 13, 7])
+      .fill({ color: CROWN })
+      .roundRect(-13, 8, 26, 3.5, 1.5)
+      .fill({ color: shade(CROWN, -0.2) });
+    crown.position.set(cx, cy);
+  }
+
+  // Таблица итогов: подпись по центру, значения под колонками счёта.
+  const statRows: { label: Text; left: Text; right: Text }[] = [];
+  if (o.stats !== undefined && o.height >= 520) {
+    y += 2;
+    const rows: [string, string, string][] = [
+      ['СЛОВ', String(o.stats.words[0]), String(o.stats.words[1])],
+    ];
+    for (const [lab, a, b] of rows) {
+      const mk = (text: string, fill: number, size: number): Text => new Text({ text, style: { fontFamily: UI_FONT, fontSize: size, fontWeight: '600', letterSpacing: size < 12 ? 2 : 0.5, fill } });
+      const label = mk(lab, P.textDim, 10);
+      const left = mk(a, P.text, 14);
+      const right = mk(b, P.text, 14);
+      for (const t of [label, left, right]) t.anchor.set(0.5, 0.5);
+      for (const t of [left, right]) if (t.width > 110) t.scale.set(110 / t.width);
+      label.position.set(colX, y + 11);
+      left.position.set(colX - colGap, y + 11);
+      right.position.set(colX + colGap, y + 11);
+      statRows.push({ label, left, right });
+      y += 24;
+    }
+    y += 4;
+  }
 
   // Лучшее слово.
   const bestBox = new Container();
@@ -163,6 +206,18 @@ export function buildResultCard(o: ResultCardOptions): Container {
     });
     bestBox.position.set(cardW / 2, y);
     y += size + 14;
+  }
+
+  let ratingText: Text | null = null;
+  const ratingTarget = o.rating ?? null;
+  if (ratingTarget !== null) {
+    ratingText = new Text({
+      text: 'Рейтинг 0',
+      style: { fontFamily: UI_FONT, fontSize: 18, fontWeight: '700', fill: ratingTarget > 0 ? P.success : ratingTarget < 0 ? P.danger : P.textDim },
+    });
+    ratingText.anchor.set(0.5, 0);
+    ratingText.position.set(cardW / 2, y + 2);
+    y += 2 + 26;
   }
 
   let noteText: Text | null = null;
@@ -211,7 +266,10 @@ export function buildResultCard(o: ResultCardOptions): Container {
     .fill({ color: 0xffffff, alpha: 0.1 });
   card.addChild(shadow, panel, eyebrow, titleBox, rule, scoreYou, scoreOpp, colon, nameYou, nameOpp);
   if (bestLabel !== null) card.addChild(bestLabel);
+  card.addChild(crown);
+  for (const r of statRows) card.addChild(r.label, r.left, r.right);
   card.addChild(bestBox);
+  if (ratingText !== null) card.addChild(ratingText);
   if (noteText !== null) card.addChild(noteText);
   card.addChild(buttonsBox);
   const scale = Math.min(1, maxH / cardH);
@@ -260,6 +318,21 @@ export function buildResultCard(o: ResultCardOptions): Container {
     for (const e of [scoreYou, scoreOpp, colon, nameYou, nameOpp]) {
       e.alpha = sa;
     }
+    const ck = easeOut(seg(t, countStart + 0.85, 0.35));
+    crown.alpha = ck;
+    crown.scale.set(0.6 + 0.4 * ck);
+    statRows.forEach((r, i) => {
+      const k = easeOut(seg(t, countStart + 0.6 + i * 0.12, 0.35));
+      r.label.alpha = k;
+      r.left.alpha = k;
+      r.right.alpha = k;
+    });
+    if (ratingText !== null && ratingTarget !== null) {
+      const rk = easeOut(seg(t, countStart + 1.0, 0.9));
+      const v = Math.round(ratingTarget * rk);
+      ratingText.text = 'Рейтинг ' + (v > 0 ? '+' : '') + v;
+      ratingText.alpha = easeOut(seg(t, countStart + 1.0, 0.3));
+    }
     if (bestLabel !== null) bestLabel.alpha = easeOut(seg(t, countStart + 0.7, 0.4));
     tiles.forEach((tile, i) => {
       const k = easeOut(seg(t, countStart + 0.8 + i * 0.07, 0.3));
@@ -282,7 +355,7 @@ export function buildResultCard(o: ResultCardOptions): Container {
     }
     clock += Math.min(0.05, tk.deltaMS / 1000);
     apply(clock);
-    if (clock > lettersEnd + 3) {
+    if (clock > lettersEnd + 4) {
       apply(99);
       o.ticker.remove(step);
     }
