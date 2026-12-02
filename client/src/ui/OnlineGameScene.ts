@@ -1,4 +1,4 @@
-import { announce, mapKey } from '../a11y';
+import { announce, mapKey, resetAnnouncements } from '../a11y';
 import { Application, Container, Rectangle, Text } from 'pixi.js';
 import { minWordLengthFor, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
@@ -229,6 +229,7 @@ export class OnlineGameScene {
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
     window.addEventListener('resize', this.onResize);
+    resetAnnouncements();
     window.addEventListener('keydown', this.onKey);
     app.ticker.add(this.onTicker);
     this.refresh();
@@ -374,6 +375,8 @@ export class OnlineGameScene {
   /** Физическая клавиатура: буква, Enter — «OK», Esc/Backspace — отмена. */
   private onKey = (e: KeyboardEvent): void => {
     if (this.destroyed || this.gameOverShown || e.repeat) return;
+    // Открыто окно (слова, толкование) — клавиши принадлежат ему, доску не трогаем.
+    if (this.view.children.some((c) => c.label === 'overlay')) return;
     const action = mapKey(e);
     if (action === null) return;
     if (action.kind === 'letter') {

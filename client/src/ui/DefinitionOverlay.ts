@@ -12,6 +12,7 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
   const width = app.screen.width;
   const height = app.screen.height;
   const overlay = new Container();
+  overlay.label = 'overlay';
   overlay.eventMode = 'static';
   overlay.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.85 }));
   const panelWidth = Math.min(360, width - 40);
@@ -152,6 +153,7 @@ export function showWordsOverlay(
   const maxVisible = Math.max(1, Math.floor((height - 300) / lineHeight));
   const visible = history.slice(-maxVisible);
   const overlay = new Container();
+  overlay.label = 'overlay';
   overlay.eventMode = 'static';
   overlay.addChild(new Graphics().rect(0, 0, width, height).fill({ color: 0x000000, alpha: 0.75 }));
   const panelWidth = Math.min(340, width - 40);
