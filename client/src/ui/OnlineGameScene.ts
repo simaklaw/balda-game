@@ -636,7 +636,7 @@ export class OnlineGameScene {
       names: ['Вы', 'Соперник'],
       note: money,
       rating,
-      stats: { words: [count(you), count(other)], bestWords: [bw, bestWord(this.state.history, other)] },
+      stats: { words: [count(you), count(other)] },
       best: bw !== '' && bestEntry !== undefined ? { word: bw, points: bestEntry.points } : null,
       buttons: [{ caption: 'В меню', sfx: 'back', primary: true, onTap: () => setTimeout(() => this.callbacks.onMenu(), 0) }],
       width: this.app.screen.width,

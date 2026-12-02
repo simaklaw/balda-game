@@ -13,8 +13,8 @@ export interface ResultCardOptions {
   names: readonly [string, string];
   /** Строка под счётом: причина, рейтинг, фишки. */
   note: string;
-  /** Таблица итогов: слов и лучшее слово у каждого, [вы, соперник]. */
-  stats?: { words: readonly [number, number]; bestWords: readonly [string, string] };
+  /** Таблица итогов: сколько слов составил каждый, [вы, соперник]. */
+  stats?: { words: readonly [number, number] };
   /** Изменение рейтинга — «набегает» от нуля; null — не показывать. */
   rating?: number | null;
   /** Лучшее слово игрока (показывается только при победе или если есть слова). */
@@ -26,6 +26,8 @@ export interface ResultCardOptions {
   ticker: Ticker;
 }
 
+/** Корона победителя: тёплое золото, не зависящее от темы. */
+const CROWN = 0xe8b23a;
 const easeOut = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const seg = (t: number, start: number, dur: number): number => Math.min(1, Math.max(0, (t - start) / dur));
 
@@ -140,9 +142,9 @@ export function buildResultCard(o: ResultCardOptions): Container {
     const cy = scoreCy - 27 - 14;
     crown
       .poly([-13, 7, -15, -7, -7, -1, 0, -9, 7, -1, 15, -7, 13, 7])
-      .fill({ color: P.gold })
+      .fill({ color: CROWN })
       .roundRect(-13, 8, 26, 3.5, 1.5)
-      .fill({ color: shade(P.gold, -0.2) });
+      .fill({ color: shade(CROWN, -0.2) });
     crown.position.set(cx, cy);
   }
 
@@ -152,7 +154,6 @@ export function buildResultCard(o: ResultCardOptions): Container {
     y += 2;
     const rows: [string, string, string][] = [
       ['СЛОВ', String(o.stats.words[0]), String(o.stats.words[1])],
-      ['ЛУЧШЕЕ', o.stats.bestWords[0].toUpperCase() || '—', o.stats.bestWords[1].toUpperCase() || '—'],
     ];
     for (const [lab, a, b] of rows) {
       const mk = (text: string, fill: number, size: number): Text => new Text({ text, style: { fontFamily: UI_FONT, fontSize: size, fontWeight: '600', letterSpacing: size < 12 ? 2 : 0.5, fill } });
