@@ -624,7 +624,9 @@ export class OnlineGameScene {
     const chips = msg.deltaChips[you] ?? 0;
     const bw = bestWord(this.state.history, you);
     const bestEntry = this.state.history.filter((h) => h.player === you && h.word === bw)[0];
-    const money = [over.reason, 'Рейтинг ' + (rating >= 0 ? '+' : '') + rating, chips > 0 ? '+' + chips + ' фишек' : '']
+    const other = you === 0 ? 1 : 0;
+    const count = (p: number): number => this.state.history.filter((h) => h.player === p && h.word !== '').length;
+    const money = [over.reason, chips > 0 ? '+' + chips + ' фишек' : '']
       .filter((x) => x !== '')
       .join(' · ');
     const overlay = buildResultCard({
@@ -633,6 +635,8 @@ export class OnlineGameScene {
       scores: [score, opponentScore],
       names: ['Вы', 'Соперник'],
       note: money,
+      rating,
+      stats: { words: [count(you), count(other)], bestWords: [bw, bestWord(this.state.history, other)] },
       best: bw !== '' && bestEntry !== undefined ? { word: bw, points: bestEntry.points } : null,
       buttons: [{ caption: 'В меню', sfx: 'back', primary: true, onTap: () => setTimeout(() => this.callbacks.onMenu(), 0) }],
       width: this.app.screen.width,
