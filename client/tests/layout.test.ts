@@ -65,6 +65,20 @@ describe('computeGameLayout — инварианты',
           expect(layout.cellSize).toBeLessThanOrEqual(MAX_CELL);
 
           const boardPx = layout.cellSize * boardSize;
+          const rects = [layout.wordsLeft, layout.wordsRight, layout.wordsBelow?.left, layout.wordsBelow?.right];
+          for (const r of rects) {
+            if (r === undefined) continue;
+            expect(r.h).toBeGreaterThanOrEqual(0);
+            expect(r.x).toBeGreaterThanOrEqual(screen.insets.left);
+            expect(r.x + r.w).toBeLessThanOrEqual(screen.width - screen.insets.right);
+            expect(r.y + r.h).toBeLessThanOrEqual(screen.height - screen.insets.bottom);
+          }
+          if (layout.wordsBelow !== undefined) {
+            const { left, right } = layout.wordsBelow;
+            expect(left.y).toBeGreaterThanOrEqual(layout.boardY + layout.cellSize * boardSize);
+            expect(left.y + left.h).toBeLessThanOrEqual(layout.controlY);
+            expect(left.x + left.w).toBeLessThanOrEqual(right.x);
+          }
           expect(layout.boardX).toBeGreaterThanOrEqual(screen.insets.left);
           expect(layout.boardX + boardPx).toBeLessThanOrEqual(screen.width - screen.insets.right);
           expect(layout.boardY + boardPx).toBeLessThanOrEqual(screen.height - screen.insets.bottom);
