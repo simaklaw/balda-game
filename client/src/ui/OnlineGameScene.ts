@@ -296,7 +296,8 @@ export class OnlineGameScene {
     {
       const statusAbs = layout.hudY + (layout.orientation === 'desktop' ? Math.max(8, layout.timerY - 26) : this.sideMode ? 8 : 38);
       const boardPx = layout.cellSize * this.state.size;
-      const right = Math.min(width - insets.right - 12, layout.boardX + boardPx);
+      // Над доской (портрет, десктоп) — у её правого края; в альбоме с колонками — в правом верхнем углу, подальше от статуса.
+      const right = this.sideMode && layout.orientation !== 'desktop' ? width - insets.right - 12 : Math.min(width - insets.right - 12, layout.boardX + boardPx);
       this.btnReact.position.set(right - this.btnReact.width, statusAbs - 2);
       this.reactAnchor = { left: layout.boardX, right: layout.boardX + boardPx, y: Math.max(layout.hudY + 4, layout.boardY - 40) };
     }
