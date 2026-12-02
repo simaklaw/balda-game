@@ -73,6 +73,7 @@ export class HostGame {
     if (this.ended) return;
     if (msg.type === 'move') this.room.move(playerId, { path: msg.path, cell: msg.cell, letter: msg.letter });
     else if (msg.type === 'pass') this.room.pass(playerId);
+    else if (msg.type === 'react') this.room.react(playerId, msg.id);
     else if (msg.type === 'leave') this.room.leave(playerId);
   }
 }

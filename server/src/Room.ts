@@ -1,4 +1,4 @@
-import { defaultConfigFor, Game, pickStartWord, START_WORDS } from '@balda/shared';
+import { defaultConfigFor, Game, isReactionId, pickStartWord, REACTION_COOLDOWN_MS, START_WORDS } from '@balda/shared';
 import type { Dawg, GameConfig, MoveErrorCode, MoveInput } from '@balda/shared';
 import { calcElo, kFactor, CHIPS_PER_WIN } from './elo';
 import type { RoomState, ServerMessage } from './protocol';
@@ -265,6 +265,18 @@ export class Room {
       this.broadcastState();
     }
   }
+
+  /** Быстрая реакция: рассылается обоим, не чаще раза в REACTION_COOLDOWN_MS от одного игрока. */
+  react(playerId: string, id: number, now: number = Date.now()): void {
+    const index = this.indexOfPlayer(playerId);
+    if (index === -1 || !isReactionId(id) || !this.isFull || this.isFinished) return;
+    const last = this.lastReactionAt[index] ?? 0;
+    if (now - last < REACTION_COOLDOWN_MS) return;
+    this.lastReactionAt[index] = now;
+    for (const slot of this.slots) slot?.conn?.send({ type: 'reaction', from: index, id });
+  }
+
+  private readonly lastReactionAt: number[] = [];
 
   /** Игрок покинул партию — сдача (техпоражение ушедшего), если партия шла. */
   leave(playerId: string): void {

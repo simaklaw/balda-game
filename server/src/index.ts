@@ -377,6 +377,15 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           metrics.inc('balda_passes_total');
           break;
         }
+        case 'react': {
+          const session = sessions.get(socket);
+          const room =
+            session?.roomId !== null && session?.roomId !== undefined
+              ? matchmaker.getRoom(session.roomId)
+              : undefined;
+          if (session && room && session.playerId !== null) room.react(session.playerId, msg.id);
+          break;
+        }
         case 'reconnect': {
           const room = matchmaker.getRoom(msg.roomId);
           if (!room) {
