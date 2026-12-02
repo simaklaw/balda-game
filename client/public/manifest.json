@@ -1,7 +1,7 @@
 {
   "name": "Балда",
   "short_name": "Балда",
-  "description": "Словесная игра Балда: офлайн с ИИ и онлайн с рейтингом",
+  "description": "Словесная игра Балда для двоих онлайн, с рейтингом",
   "start_url": "./",
   "display": "standalone",
   "orientation": "any",

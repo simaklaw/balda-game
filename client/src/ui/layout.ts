@@ -12,7 +12,7 @@ export interface GameLayoutInput {
   insets: SafeInsets;
   /** Высота клавиатуры портретной ветки (keyboardMetricsFor по полной ширине). */
   keyboardHeight: number;
-  /** Кнопок в панели управления: 4 в оффлайне, 3 в онлайне. */
+  /** Кнопок в панели управления: в онлайн-партии их 4: отмена, пропуск, «OK», сдаться. */
   controlCount: number;
   /** Высота полосы действий над полем (подсказки/время); 0 или не задана — полосы нет. */
   stripHeight?: number;
