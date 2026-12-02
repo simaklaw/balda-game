@@ -8,6 +8,7 @@ export * from './dawg';
 export * from './game';
 export * from './letters';
 export * from './moderation';
+export * from './reactions';
 export * from './retention';
 export * from './rules';
 export * from './startWords';

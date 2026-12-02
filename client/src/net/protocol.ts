@@ -1,3 +1,4 @@
+import { isReactionId } from '@balda/shared';
 import type {
   CellPos,
   EndReason,
@@ -47,6 +48,7 @@ export type ClientMessage =
   | { type: 'join-room'; name: string; roomId: string }
   | { type: 'move'; path: CellPos[]; cell: CellPos; letter: string }
   | { type: 'pass' }
+  | { type: 'react'; id: number }
   | { type: 'reconnect'; roomId: string; playerId: string; token: string }
   | { type: 'leave' }
   | { type: 'profile'; name?: string };
@@ -61,6 +63,8 @@ export type ServerMessage =
       state: RoomState;
     }
   | { type: 'state'; state: RoomState }
+  /** Быстрая реакция игрока `from` (индекс в комнате), id — из REACTIONS. */
+  | { type: 'reaction'; from: number; id: number }
   | { type: 'error'; message: string }
   | {
       type: 'game-over';
@@ -83,6 +87,7 @@ export type ServerMessage =
 const SERVER_TYPES: ReadonlySet<string> = new Set([
   'joined',
   'state',
+  'reaction',
   'error',
   'game-over',
   'profile',
@@ -165,6 +170,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
         : null;
     case 'state':
       return isRoomState(data.state) ? { type: 'state', state: data.state } : null;
+    case 'reaction':
+      return isInt(data.from) && isReactionId(data.id) ? { type: 'reaction', from: data.from, id: data.id } : null;
     case 'error':
       return isStr(data.message) ? { type: 'error', message: data.message } : null;
     case 'game-over':

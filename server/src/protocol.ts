@@ -4,7 +4,7 @@ import type {
   GameStatus,
   MoveHistoryEntry,
 } from '@balda/shared';
-import { isCyrillicLetter } from '@balda/shared';
+import { isCyrillicLetter, isReactionId } from '@balda/shared';
 
 /** Снимок состояния комнаты, отправляемый клиентам. */
 export interface RoomState {
@@ -52,6 +52,7 @@ export type ClientMessage =
   | { type: 'join-room'; name: string; roomId: string }
   | { type: 'move'; path: CellPos[]; cell: CellPos; letter: string }
   | { type: 'pass' }
+  | { type: 'react'; id: number }
   | { type: 'reconnect'; roomId: string; playerId: string; token: string }
   | { type: 'leave' }
   | { type: 'profile'; name?: string };
@@ -66,6 +67,8 @@ export type ServerMessage =
       state: RoomState;
     }
   | { type: 'state'; state: RoomState }
+  /** Быстрая реакция игрока `from` (индекс в комнате), id — из REACTIONS. */
+  | { type: 'reaction'; from: number; id: number }
   | { type: 'error'; message: string }
   | {
       type: 'game-over';
@@ -93,6 +96,7 @@ const CLIENT_TYPES: ReadonlySet<string> = new Set([
   'join-room',
   'move',
   'pass',
+  'react',
   'reconnect',
   'leave',
   'profile',
@@ -186,6 +190,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         : null;
     case 'pass':
       return { type: 'pass' };
+    case 'react':
+      return isReactionId(data.id) ? { type: 'react', id: data.id } : null;
     case 'reconnect':
       return isRoomId(data.roomId) && isStr(data.playerId) && isStr(data.token) && data.token.length <= 64
         ? { type: 'reconnect', roomId: data.roomId, playerId: data.playerId, token: data.token }

@@ -1,6 +1,6 @@
 import { announce, mapKey, resetAnnouncements } from '../a11y';
 import { Application, Container, Rectangle, Text } from 'pixi.js';
-import { minWordLengthFor, type CellPos } from '@balda/shared';
+import { minWordLengthFor, REACTIONS, REACTION_COOLDOWN_MS, type CellPos } from '@balda/shared';
 import { SelectionModel } from '../game/SelectionModel';
 import type { BoardReader } from '../game/SelectionModel';
 import type { GameNet } from '../net/GameNet';
@@ -10,6 +10,8 @@ import { Button } from './Button';
 import { sound } from '../audio/Sound';
 import { showDefinitionOverlay, showWordsOverlay } from './DefinitionOverlay';
 import { WordsColumn } from './WordsColumn';
+import { ReactionBubble } from './ReactionBubble';
+import { showReactionPanel } from './ReactionPanel';
 import { gameOverText } from './gameOverText';
 import { HudView } from './HudView';
 import { computeGameLayout, keyboardMetricsFor, PORTRAIT_ROWS } from './layout';
@@ -219,6 +221,18 @@ export class OnlineGameScene {
     this.keyboard = new KeyboardView(app.screen.width, (letter) => this.onLetter(letter));
     this.keyboard.visible = false;
     this.view.addChild(this.keyboard);
+    this.btnReact = new Button({
+      caption: 'Реакция',
+      icon: 'message_square',
+      sfx: 'open',
+      width: 104,
+      height: 32,
+      color: palette().panel,
+      fontSize: 13,
+      onTap: () => this.openReactions(),
+    });
+    this.bubble = new ReactionBubble(app.ticker);
+    this.view.addChild(this.btnReact, this.bubble);
 
     this.layout();
 
@@ -279,6 +293,14 @@ export class OnlineGameScene {
     this.btnPass.position.set(layout.controlX + (layout.controlWidth + gap), layout.controlY);
     this.btnOk.position.set(layout.controlX + (layout.controlWidth + gap) * 2, layout.controlY);
     this.btnResign.position.set(layout.controlX + (layout.controlWidth + gap) * 3, layout.controlY);
+    {
+      const statusAbs = layout.hudY + (layout.orientation === 'desktop' ? Math.max(8, layout.timerY - 26) : this.sideMode ? 8 : 38);
+      const boardPx = layout.cellSize * this.state.size;
+      // Над доской (портрет, десктоп) — у её правого края; в альбоме с колонками — в правом верхнем углу, подальше от статуса.
+      const right = this.sideMode && layout.orientation !== 'desktop' ? width - insets.right - 12 : Math.min(width - insets.right - 12, layout.boardX + boardPx);
+      this.btnReact.position.set(right - this.btnReact.width, statusAbs - 2);
+      this.reactAnchor = { left: layout.boardX, right: layout.boardX + boardPx, y: Math.max(layout.hudY + 4, layout.boardY - 40) };
+    }
     this.keyboard.applyMetrics(layout.keyboard, layout.keyboardWidth);
     this.keyboard.position.set(layout.keyboardX, layout.keyboardY);
     this.view.addChild(this.unfitNotice);
@@ -331,6 +353,11 @@ export class OnlineGameScene {
     this.dragActive = false;
   };
 
+  private readonly btnReact: Button;
+  private readonly bubble: ReactionBubble;
+  private lastReactAt = 0;
+  private reactAnchor = { left: 0, right: 0, y: 0 };
+
   /** Колонки слов по бокам доски (с карточками игроков). */
   private sideMode = false;
   /** Колонки слов под доской в портрете. */
@@ -370,6 +397,17 @@ export class OnlineGameScene {
       this.keyboard.visible = this.selection.snapshot.phase === 'choosingLetter';
     }
     this.refresh();
+  }
+
+  private openReactions(): void {
+    if (this.destroyed || this.gameOverShown) return;
+    if (this.view.children.some((c) => c.label === 'overlay')) return;
+    showReactionPanel(this.app, this.view, (id) => {
+      const now = performance.now();
+      if (now - this.lastReactAt < REACTION_COOLDOWN_MS) return;
+      this.lastReactAt = now;
+      this.net.send({ type: 'react', id });
+    });
   }
 
   /** Физическая клавиатура: буква, Enter — «OK», Esc/Backspace — отмена. */
@@ -442,6 +480,16 @@ export class OnlineGameScene {
     }
     if (msg.type === 'state') {
       this.applyState(msg.state);
+      return;
+    }
+    if (msg.type === 'reaction') {
+      const text = REACTIONS[msg.id];
+      if (text === undefined) return;
+      const side = msg.from === this.state.you ? 0 : 1;
+      const a = this.reactAnchor;
+      this.bubble.show(text, side, a.left, a.right, a.y);
+      if (side === 1) sound.play('open');
+      announce((side === 0 ? 'Вы: ' : 'Соперник: ') + text);
       return;
     }
     if (msg.type === 'joined') {
