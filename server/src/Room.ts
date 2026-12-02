@@ -270,7 +270,7 @@ export class Room {
   react(playerId: string, id: number, now: number = Date.now()): void {
     const index = this.indexOfPlayer(playerId);
     if (index === -1 || !isReactionId(id) || !this.isFull || this.isFinished) return;
-    const last = this.lastReactionAt[index] ?? 0;
+    const last = this.lastReactionAt[index] ?? Number.NEGATIVE_INFINITY;
     if (now - last < REACTION_COOLDOWN_MS) return;
     this.lastReactionAt[index] = now;
     for (const slot of this.slots) slot?.conn?.send({ type: 'reaction', from: index, id });

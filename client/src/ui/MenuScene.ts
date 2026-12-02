@@ -235,7 +235,7 @@ export class MenuScene {
     this.title.setSize(titleFont);
     const blockH = bigH + gap + midH + gap + smallH;
     const total = titleFont + 40 + blockH;
-    const top = insets.top + Math.max(12, Math.floor((availH - total) / 2.4));
+    const top = insets.top + Math.max(12, Math.floor((availH - total) / 2.1));
     this.title.position.set(cx, top + titleFont / 2);
     this.subtitle.visible = true;
     this.subtitle.position.set(cx, top + titleFont + 22);

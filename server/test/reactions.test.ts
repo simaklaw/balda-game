@@ -62,4 +62,25 @@ describe('быстрые реакции', () => {
     room.react('x', 999, 10_000);
     expect(a.reactions()).toHaveLength(0);
   });
+
+  it('первая реакция проходит даже при now=0', () => {
+    const { room, a, pa } = fullRoom();
+    room.react(pa.playerId, 1, 0);
+    expect(a.reactions()).toHaveLength(1);
+  });
+
+  it('в неполной комнате реакция отбрасывается', () => {
+    const room = new Room({ id: 'S', dawg: Dawg.fromWords(['бал']), turnMs: 0, reconnectMs: 0 });
+    const a = new Conn();
+    const pa = room.addPlayer(a, 'А');
+    room.react(pa.playerId, 0, 10_000);
+    expect(a.reactions()).toHaveLength(0);
+  });
+
+  it('после конца партии реакция отбрасывается', () => {
+    const { room, a, pa } = fullRoom();
+    room.leave(pa.playerId);
+    room.react(pa.playerId, 0, 10_000);
+    expect(a.reactions()).toHaveLength(0);
+  });
 });

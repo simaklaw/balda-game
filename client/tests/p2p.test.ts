@@ -44,6 +44,31 @@ describe('партия с другом у хоста', () => {
     return { g, toGuest, toHost };
   };
 
+  it('реакция гостя и хоста уходит обоим с индексом отправителя', () => {
+    const { g, toGuest, toHost } = make();
+    g.onGuestRaw('{"type":"react","id":2}');
+    expect(toHost).toContainEqual({ type: 'reaction', from: 1, id: 2 });
+    expect(toGuest).toContainEqual({ type: 'reaction', from: 1, id: 2 });
+    g.hostNet.send({ type: 'react', id: 0 });
+    expect(toHost).toContainEqual({ type: 'reaction', from: 0, id: 0 });
+    expect(toGuest).toContainEqual({ type: 'reaction', from: 0, id: 0 });
+    g.dispose();
+  });
+
+  it('реакция с неизвестным id игнорируется, ход не меняется, после dispose — тишина', () => {
+    const { g, toGuest, toHost } = make();
+    const before = toGuest.length + toHost.length;
+    g.onGuestRaw('{"type":"react","id":99}');
+    g.onGuestRaw('{"type":"react","id":"x"}');
+    expect(toGuest.length + toHost.length).toBe(before);
+    g.hostNet.send({ type: 'react', id: 1 });
+    expect(toHost.filter((m) => m.type === 'state')).toHaveLength(0);
+    g.dispose();
+    const after = toGuest.length + toHost.length;
+    g.onGuestRaw('{"type":"react","id":3}');
+    expect(toGuest.length + toHost.length).toBe(after);
+  });
+
   it('хост — игрок 0, гость сразу получает joined со своим слотом', () => {
     const { g, toGuest } = make();
     expect(g.hostState.you).toBe(0);
