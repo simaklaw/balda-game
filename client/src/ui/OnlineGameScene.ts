@@ -242,7 +242,7 @@ export class OnlineGameScene {
     app.stage.on('pointermove', this.stageMove);
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
-    window.addEventListener('resize', this.onResize);
+    this.app.renderer.on('resize', this.onResize);
     resetAnnouncements();
     window.addEventListener('keydown', this.onKey);
     app.ticker.add(this.onTicker);
@@ -727,7 +727,7 @@ export class OnlineGameScene {
     this.app.stage.off('pointermove', this.stageMove);
     this.app.stage.off('pointerup', this.stageUp);
     this.app.stage.off('pointerupoutside', this.stageUp);
-    window.removeEventListener('resize', this.onResize);
+    this.app.renderer.off('resize', this.onResize);
     window.removeEventListener('keydown', this.onKey);
     this.view.destroy({ children: true });
   }
