@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import type { Application } from 'pixi.js';
 import type { MoveHistoryEntry } from '@balda/shared';
-import { lookupWord } from '../dict/definitions';
+import { lookupWordDetailed } from '../dict/definitions';
 import { Button } from './Button';
 import { safeInsets } from './safeArea';
 import { UI_FONT, palette } from '../theme';
@@ -121,11 +121,15 @@ export function showDefinitionOverlay(app: Application, parent: Container, word:
     btnClose.position.set(panelX + 15, panelY + need - 56);
   };
   render('Ищем локальное толкование…');
-  void lookupWord(word)
-    .then((definition) => {
+  void lookupWordDetailed(word)
+    .then(({ definition, offline }) => {
       if (body.destroyed) return;
       if (definition === null) {
-        render('Определение не найдено.\nПроверьте подключение к интернету.');
+        render(
+          offline
+            ? 'Не удалось загрузить толкование.\nПроверьте подключение и откройте слово ещё раз.'
+            : 'В словарях этого слова нет.',
+        );
         return;
       }
       render(definition.definitions.map((item, index) => index + 1 + '. ' + item).join('\n'));

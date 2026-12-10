@@ -173,7 +173,7 @@ export class LobbyScene {
       this.btnBack,
     );
 
-    window.addEventListener('resize', this.onResize);
+    this.app.renderer.on('resize', this.onResize);
     this.layout();
     const launch = extras.launchRoom;
     if (launch !== undefined && launch !== null && launch !== '') {
@@ -371,7 +371,7 @@ export class LobbyScene {
     const net = this.net;
     this.net = null;
     this.destroyed = true;
-    window.removeEventListener('resize', this.onResize);
+    this.app.renderer.off('resize', this.onResize);
     setTimeout(() => this.callbacks.onGameStarted(net, state), 0);
   }
 
@@ -548,7 +548,7 @@ export class LobbyScene {
 
   destroy(): void {
     this.destroyed = true;
-    window.removeEventListener('resize', this.onResize);
+    this.app.renderer.off('resize', this.onResize);
     this.net?.close();
     this.net = null;
     this.view.destroy({ children: true });

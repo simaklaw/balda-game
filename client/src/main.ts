@@ -139,6 +139,13 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('resize', () => {
     invalidateDeviceInfo();
   });
+  // Мобильный Chrome при повороте сообщает размер окна не сразу: перемеряем холст
+  // несколько раз. Сцены слушают resize самого холста и перерисуются сами.
+  const remeasure = (): void => {
+    for (const delay of [0, 120, 350, 800]) setTimeout(() => app.resize(), delay);
+  };
+  window.addEventListener('orientationchange', remeasure);
+  window.visualViewport?.addEventListener('resize', () => app.resize());
 
   // Экран загрузки — DOM-оверлей #boot из index.html (не Pixi): он отрисовывается
   // до синхронной сборки DAWG, тогда как Pixi-заглушка первый кадр не показывала.

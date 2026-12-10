@@ -11,6 +11,8 @@ export interface WordDefinition {
 const WIKTIONARY_API = 'https://ru.wiktionary.org/api/rest_v1/page/definition/';
 const CACHE_PREFIX = 'balda.def.';
 const FETCH_TIMEOUT_MS = 4000;
+/** Локальный словарь весит ~9 МБ: на мобильной сети 4 с не хватает. */
+const LOCAL_DICTIONARY_TIMEOUT_MS = 45000;
 const MAX_LOCAL_DEFINITIONS = 8;
 const MAX_WIKTIONARY_DEFINITIONS = 4;
 const MAX_DEFINITION_LENGTH = 900;
@@ -96,7 +98,7 @@ async function loadLocalDictionary(): Promise<LocalDictionary | null> {
   if (localDictionaryPromise === null) {
     localDictionaryPromise = (async () => {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(), LOCAL_DICTIONARY_TIMEOUT_MS);
       try {
         const url = new URL(LOCAL_DICTIONARY_PATH, document.baseURI).href;
         const response = await fetch(url, { signal: controller.signal });
@@ -141,26 +143,37 @@ async function fetchJson(url: string): Promise<{ ok: boolean; status: number; js
  * Сетевые ошибки не кэшируются; локальные и успешные API-результаты кэшируются.
  */
 export async function lookupWord(rawWord: string): Promise<WordDefinition | null> {
+  return (await lookupWordDetailed(rawWord)).definition;
+}
+
+export interface LookupOutcome {
+  definition: WordDefinition | null;
+  /** true — ответа нет из-за сети/сервера, а не потому, что слова нет в словарях. */
+  offline: boolean;
+}
+
+export async function lookupWordDetailed(rawWord: string): Promise<LookupOutcome> {
   const word = normalizeForLookup(rawWord);
-  if (word === '') return null;
+  if (word === '') return { definition: null, offline: false };
+  const found = (definition: WordDefinition): LookupOutcome => ({ definition, offline: false });
 
   const localCached = readCache('local.' + word);
   if (localCached !== null && localCached.length > 0) {
-    return { word, definitions: localCached, source: 'efremova' };
+    return found({ word, definitions: localCached, source: 'efremova' });
   }
 
   const localDictionary = await loadLocalDictionary();
   const localDefinitions = localDictionary?.[word];
   if (localDefinitions && localDefinitions.length > 0) {
     writeCache('local.' + word, localDefinitions);
-    return { word, definitions: localDefinitions, source: 'efremova' };
+    return found({ word, definitions: localDefinitions, source: 'efremova' });
   }
   const wiktionaryCached = readCache(word);
   if (wiktionaryCached !== null && wiktionaryCached.length > 0) {
-    return { word, definitions: wiktionaryCached, source: 'wiktionary' };
+    return found({ word, definitions: wiktionaryCached, source: 'wiktionary' });
   }
   // Negative Wiktionary responses are cached, but only after local fallback was tried.
-  if (wiktionaryCached !== null) return null;
+  if (wiktionaryCached !== null) return { definition: null, offline: false };
 
   const candidates = word.includes('е') ? [word, word.replace(/е/g, 'ё')] : [word];
   for (const candidate of candidates) {
@@ -169,15 +182,17 @@ export async function lookupWord(rawWord: string): Promise<WordDefinition | null
       res = await fetchJson(WIKTIONARY_API + encodeURIComponent(candidate));
     } catch {
       // Ошибки сети/тайм-аута не кэшируем: при следующей попытке сеть может работать.
-      return null;
+      return { definition: null, offline: true };
     }
     if (res.status === 404) continue;
-    if (!res.ok) return null;
+    if (!res.ok) return { definition: null, offline: true };
     const definitions = formatDefinitions(res.json);
     if (definitions.length === 0) continue;
     writeCache(word, definitions);
-    return { word, definitions, source: 'wiktionary' };
+    return found({ word, definitions, source: 'wiktionary' });
   }
+  // Если локальный словарь не загрузился, «слова нет» утверждать нельзя — это сбой сети.
+  if (localDictionary === null) return { definition: null, offline: true };
   writeCache(word, []);
-  return null;
+  return { definition: null, offline: false };
 }
