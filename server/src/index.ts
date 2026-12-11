@@ -29,6 +29,17 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter((s) => s.length > 0);
+/** За обратным прокси (Caddy/nginx) реальный адрес клиента — в X-Forwarded-For. Включать только за доверенным прокси. */
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+function clientIp(req: IncomingMessage): string {
+  if (TRUST_PROXY) {
+    const header = req.headers['x-forwarded-for'];
+    const first = (Array.isArray(header) ? header[0] : header)?.split(',')[0]?.trim();
+    if (first !== undefined && first !== '') return first;
+  }
+  return req.socket.remoteAddress ?? 'unknown';
+}
+const PING_INTERVAL_MS = 30_000;
 const MAX_SOCKETS_PER_IP = Number(process.env.MAX_SOCKETS_PER_IP ?? 8);
 const MAX_MESSAGES_PER_WINDOW = Number(process.env.MAX_MESSAGES_PER_WINDOW ?? 60);
 const MESSAGE_WINDOW_MS = 10_000;
@@ -121,7 +132,7 @@ function originAllowed(origin: string | undefined, req: IncomingMessage): boolea
 }
 
 const httpServer = createServer((req, res) => {
-  const ip = req.socket.remoteAddress ?? 'unknown';
+  const ip = clientIp(req);
   if (!httpLimiter.allow(ip)) {
     metrics.inc('balda_http_rate_limited_total');
     res.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -182,7 +193,7 @@ wss.on('error', (err) => {
 });
 
 wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
-  const ip = req.socket.remoteAddress ?? 'unknown';
+  const ip = clientIp(req);
   const current = socketsPerIp.get(ip) ?? 0;
   if (current >= MAX_SOCKETS_PER_IP) {
     metrics.inc('balda_ws_rejected_total');
@@ -191,7 +202,25 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
   }
   socketsPerIp.set(ip, current + 1);
   metrics.inc('balda_ws_connections_total');
+  // Сердцебиение: мёртвые сокеты не должны занимать лимит соединений с адреса.
+  let alive = true;
+  socket.on('pong', () => {
+    alive = true;
+  });
+  const pinger = setInterval(() => {
+    if (!alive) {
+      socket.terminate();
+      return;
+    }
+    alive = false;
+    try {
+      socket.ping();
+    } catch {
+      /* сокет уже закрыт */
+    }
+  }, PING_INTERVAL_MS);
   socket.on('close', () => {
+    clearInterval(pinger);
     const count = socketsPerIp.get(ip) ?? 1;
     if (count <= 1) socketsPerIp.delete(ip);
     else socketsPerIp.set(ip, count - 1);

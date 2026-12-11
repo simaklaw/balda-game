@@ -74,10 +74,9 @@ export class Authenticator {
       return { ok: true, account: acc };
     }
 
-    const externalId =
-      typeof req.externalId === 'string' && req.externalId.length > 0
-        ? req.externalId.slice(0, 64)
-        : crypto.randomUUID();
+    // Гостевой идентификатор всегда выдаёт сервер: присланный клиентом externalId
+    // позволял бы занять чужой гостевой аккаунт без секрета.
+    const externalId = crypto.randomUUID();
     try {
       const { account, secret } = this.store.create('guest', externalId, name, {
         rated: false,

@@ -27,6 +27,7 @@ curl http://localhost:3001/health
 | `DICT_PATH`             | `client/public/dict/words.txt`      | Список слов (по одному в строке)      |
 | `PLAYERS_PATH`          | `data/players.json`                 | Файл профилей (JSON)                  |
 | `ALLOWED_ORIGINS`       | пусто (только same-origin)          | Разрешённые Origin для WS, через запятую |
+| `TRUST_PROXY`           | `0`                                 | `1` — брать IP клиента из `X-Forwarded-For` (только за своим Caddy/nginx; иначе заголовок подделывается) |
 | `MAX_SOCKETS_PER_IP`    | `8`                                 | Лимит одновременных WS-соединений с одного IP |
 | `MAX_MESSAGES_PER_WINDOW` | `60`                              | Лимит сообщений за окно 10 с (флуд → закрытие) |
 | `MAX_ROOMS`             | `256`                               | Лимит одновременных комнат (защита памяти от ботов) |
