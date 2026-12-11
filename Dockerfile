@@ -12,7 +12,8 @@ COPY package.json package-lock.json ./
 COPY shared/package.json shared/
 COPY server/package.json server/
 COPY client/package.json client/
-RUN npm ci --no-audit --no-fund
+# tsx (рантайм сервера) лежит в devDependencies, а NODE_ENV=production их пропускает.
+RUN npm ci --include=dev --no-audit --no-fund
 
 # Исходники: общий код, сервер и словарь (DICT_PATH по умолчанию
 # указывает на client/public/dict/words.txt).
