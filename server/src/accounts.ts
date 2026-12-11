@@ -101,7 +101,7 @@ export class AccountStore {
   constructor(
     private readonly path: string,
     maxAccounts?: number,
-    debounceMs = 250,
+    debounceMs = 2000,
   ) {
     this.maxAccounts = maxAccounts ?? Number(process.env.MAX_ACCOUNTS ?? 100_000);
     this.debounceMs = debounceMs;

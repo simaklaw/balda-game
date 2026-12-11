@@ -185,3 +185,28 @@ describe('Matchmaker: защита от ботов', () => {
     mm.dispose();
   });
 });
+
+describe('Matchmaker: рейтинг привязан к аккаунту, а не к имени', () => {
+  const dawg = Dawg.fromWords(['бал', 'ак', 'ол', 'бо', 'сок', 'лак']);
+
+  it('игрок с чужим именем не наследует чужой рейтинг', async () => {
+    const { PlayerStore } = await import('../src/PlayerStore');
+    const { AccountStore } = await import('../src/accounts');
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'balda-rating-'));
+    const players = new PlayerStore(join(dir, 'players.json'));
+    players.load();
+    players.applyResult('Чемпион', 1500, true);
+    const accounts = new AccountStore(join(dir, 'accounts.json'));
+    const { account } = accounts.create('vk', 'vk-1', 'Самозванец', { rated: true });
+    const mm = new Matchmaker(dawg, { turnMs: 0, reconnectMs: 0, players, accounts });
+    const joined = mm.quickMatch(new FakeConn(), 'Чемпион', account.id);
+    expect(joined.room.ratings[0]).toBe(account.rating);
+    expect(joined.room.ratings[0]).not.toBe(1500);
+    mm.dispose();
+    accounts.dispose();
+    players.dispose();
+  });
+});

@@ -1,6 +1,6 @@
 # Балда: авторитарный WS-сервер (server/, общий код shared/).
 # Рантайм — tsx (TS без сборки), поэтому образ простой: все исходники + словарь.
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 ENV NODE_ENV=production
