@@ -56,27 +56,27 @@ export class Matchmaker {
   }
 
   /** Быстрый матч: садит в ожидающую комнату или создаёт новую. */
-  quickMatch(conn: PlayerConnection, name: string): JoinResult {
+  quickMatch(conn: PlayerConnection, name: string, accountId?: string): JoinResult {
     if (this.waiting === null || this.waiting.isFull || this.waiting.isFinished) {
       this.waiting = this.createRoomObject();
     }
     const room = this.waiting;
-    const res = room.addPlayer(conn, name, this.ratingFor(name), this.gamesFor(name));
+    const res = room.addPlayer(conn, name, this.ratingFor(name, accountId), this.gamesFor(name, accountId));
     return { room, ...res };
   }
 
   /** Приватная комната по коду: создаёт и сажает автора. */
-  createRoom(conn: PlayerConnection, name: string): JoinResult {
+  createRoom(conn: PlayerConnection, name: string, accountId?: string): JoinResult {
     const room = this.createRoomObject();
-    const res = room.addPlayer(conn, name, this.ratingFor(name), this.gamesFor(name));
+    const res = room.addPlayer(conn, name, this.ratingFor(name, accountId), this.gamesFor(name, accountId));
     return { room, ...res };
   }
 
   /** Вход в приватную комнату по коду. */
-  joinRoom(roomId: string, conn: PlayerConnection, name: string): JoinResult | null {
+  joinRoom(roomId: string, conn: PlayerConnection, name: string, accountId?: string): JoinResult | null {
     const room = this.rooms.get(roomId.trim().toUpperCase());
     if (!room || room.isFull || room.isFinished) return null;
-    const res = room.addPlayer(conn, name, this.ratingFor(name), this.gamesFor(name));
+    const res = room.addPlayer(conn, name, this.ratingFor(name, accountId), this.gamesFor(name, accountId));
     return { room, ...res };
   }
 
@@ -116,12 +116,17 @@ export class Matchmaker {
     this.waiting = null;
   }
 
-  private ratingFor(name: string): number {
+  /** Рейтинг берётся из аккаунта, если игрок вошёл; имя — только запасной ключ без аккаунта. */
+  private ratingFor(name: string, accountId?: string): number {
+    const account = accountId === undefined ? null : (this.options.accounts?.findById(accountId) ?? null);
+    if (account !== null) return account.rating;
     return this.options.players?.get(name)?.rating ?? this.ratings.get(nameKey(name)) ?? START_RATING;
   }
 
   /** Сколько рейтинговых партий уже сыграл игрок (для K Эло); без профиля — 0. */
-  private gamesFor(name: string): number {
+  private gamesFor(name: string, accountId?: string): number {
+    const account = accountId === undefined ? null : (this.options.accounts?.findById(accountId) ?? null);
+    if (account !== null) return account.games;
     return this.options.players?.get(name)?.games ?? 0;
   }
 
@@ -170,26 +175,19 @@ export class Matchmaker {
     const accounts = this.options.accounts;
     const accountIdFor = this.options.accountIdFor;
 
-    if (store !== undefined) {
-      for (let i = 0; i < names.length && i < outcome.newRatings.length; i++) {
-        const name = names[i]!;
-        if (name !== '') store.applyResult(name, outcome.newRatings[i]!, winner === i);
+    for (let i = 0; i < ids.length && i < outcome.newRatings.length; i++) {
+      const pid = ids[i]!;
+      const accountId = pid === '' ? undefined : accountIdFor?.(pid);
+      const account = accountId === undefined ? null : (accounts?.findById(accountId) ?? null);
+      if (account !== null) {
+        // Рейтинг, партии и фишки живут на аккаунте: чужое имя профиль не затрагивает.
+        accounts!.applyResult(account.id, outcome.newRatings[i]!, winner === i);
+        continue;
       }
-    } else {
-      for (let i = 0; i < names.length && i < outcome.newRatings.length; i++) {
-        const name = names[i]!;
-        if (name !== '') this.ratings.set(nameKey(name), outcome.newRatings[i]!);
-      }
-    }
-
-    if (accounts !== undefined && accountIdFor !== undefined) {
-      for (let i = 0; i < ids.length && i < outcome.newRatings.length; i++) {
-        const pid = ids[i]!;
-        if (pid === '') continue;
-        const accountId = accountIdFor(pid);
-        if (accountId === undefined) continue;
-        accounts.applyResult(accountId, outcome.newRatings[i]!, winner === i);
-      }
+      const name = names[i] ?? '';
+      if (name === '') continue;
+      if (store !== undefined) store.applyResult(name, outcome.newRatings[i]!, winner === i);
+      else this.ratings.set(nameKey(name), outcome.newRatings[i]!);
     }
   }
 

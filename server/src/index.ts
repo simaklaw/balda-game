@@ -77,6 +77,9 @@ const matchmaker = new Matchmaker(dawg, {
   onMoveRejected: (code) => metrics.inc('balda_move_rejected_total', { code }),
 });
 
+/** Создание гостевых аккаунтов: иначе один клиент забивает хранилище (лимит 100k) и тормозит запись. */
+const GUEST_CREATE_LIMIT = Number(process.env.GUEST_CREATE_LIMIT ?? 10);
+const guestCreateLimiter = createRateLimiter({ limit: GUEST_CREATE_LIMIT, windowMs: 60 * 60 * 1000 });
 const httpLimiter = createRateLimiter({ limit: HTTP_RATE_LIMIT, windowMs: HTTP_RATE_WINDOW_MS });
 
 interface Session {
@@ -264,6 +267,11 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
     try {
       switch (msg.type) {
         case 'auth': {
+          if (msg.provider === 'guest' && msg.accountId === undefined && !guestCreateLimiter.allow(ip)) {
+            metrics.inc('balda_auth_failed_total');
+            sendTo(socket, { type: 'auth-failed', message: 'Слишком много новых гостей с этого адреса, попробуйте позже' });
+            break;
+          }
           const result = authenticator.authenticate({
             provider: msg.provider,
             externalId: msg.externalId,
@@ -308,7 +316,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.quickMatch(conn, name);
+          const res = matchmaker.quickMatch(conn, name, authed.accountId);
           accountByPlayerId.set(res.playerId, authed.accountId!);
           sessions.set(socket, {
             accountId: authed.accountId,
@@ -332,7 +340,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.createRoom(conn, name);
+          const res = matchmaker.createRoom(conn, name, authed.accountId);
           accountByPlayerId.set(res.playerId, authed.accountId!);
           sessions.set(socket, {
             accountId: authed.accountId,
@@ -356,7 +364,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.joinRoom(msg.roomId, conn, name);
+          const res = matchmaker.joinRoom(msg.roomId, conn, name, authed.accountId);
           if (res === null) {
             sendTo(socket, { type: 'error', message: 'Комната недоступна' });
             break;

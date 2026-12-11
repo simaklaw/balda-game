@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       # Без fallback на npm install: рассинхрон package-lock.json должен
       # ломать CI сразу, а не маскироваться «как-нибудь установилось».
       - run: npm ci
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci
       - run: npm run build:${{ matrix.target }}
       - name: Проверка dist/${{ matrix.target }}
@@ -59,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Блокирующая проверка production-зависимостей (high и выше)
         run: npm audit --omit=dev --audit-level=high
       - name: Сводка по всем зависимостям (не блокирует)
@@ -82,7 +82,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       # Пайплайн использует только стандартную библиотеку Python (requirements.txt не нужен).
       - name: Юнит-тесты пайплайна словаря
         run: python3 -I -m unittest discover -s tools/dict -p 'test_*.py'
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: npm ci
       - name: Smoke — два WS-клиента играют против сервера
         run: |
