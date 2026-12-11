@@ -56,13 +56,18 @@ const playerStore = new PlayerStore(PLAYERS_PATH);
 playerStore.load();
 
 const accountStore = new AccountStore(ACCOUNTS_PATH);
-const upstashUrl = process.env.UPSTASH_REDIS_REST_URL;
-const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+/** Значения из панелей хостингов часто приходят с кавычками/пробелами/без схемы. */
+function cleanEnv(value: string | undefined): string {
+  return (value ?? '').trim().replace(/^["']|["']$/g, '').trim();
+}
+let upstashUrl = cleanEnv(process.env.UPSTASH_REDIS_REST_URL);
+if (upstashUrl !== '' && !/^https?:\/\//.test(upstashUrl)) upstashUrl = 'https://' + upstashUrl;
+const upstashToken = cleanEnv(process.env.UPSTASH_REDIS_REST_TOKEN);
 if (upstashUrl && upstashToken) {
   // Бесплатные хостинги стирают диск при перезапуске: аккаунты живут в Upstash Redis.
   accountStore.useBackend(new UpstashAccountBackend(upstashUrl, upstashToken));
   await accountStore.loadRemote();
-  console.log('[server] аккаунты: Upstash Redis, загружено ' + accountStore.size);
+  console.log('[server] аккаунты: Upstash Redis (' + new URL(upstashUrl).host + '), загружено ' + accountStore.size);
 } else {
   accountStore.load();
 }

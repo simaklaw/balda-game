@@ -64,6 +64,13 @@ function externalKey(provider: Provider, externalId: string): string {
   return provider + ':' + externalId;
 }
 
+/** Текст ошибки вместе с причиной (у fetch «fetch failed» без cause ничего не говорит). */
+export function describeError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = (err as { cause?: unknown }).cause;
+  return cause === undefined ? err.message : err.message + ' ← ' + describeError(cause);
+}
+
 export function isAccount(value: unknown): value is Account {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
@@ -134,10 +141,11 @@ export class AccountStore {
         return;
       } catch (err) {
         lastError = err;
+        console.error('[accounts] загрузка из хранилища, попытка ' + attempt + ': ' + describeError(err));
         await new Promise((r) => setTimeout(r, 500 * attempt));
       }
     }
-    throw new Error('Не удалось загрузить аккаунты из хранилища: ' + String(lastError));
+    throw new Error('Не удалось загрузить аккаунты из хранилища: ' + describeError(lastError));
   }
 
   /** Дождаться отправки изменений (для корректной остановки). */
@@ -281,7 +289,7 @@ export class AccountStore {
         .then(() => backend.save(changed))
         .catch((err: unknown) => {
           // Сбой базы не роняет игру: возвращаем в очередь и пробуем при следующей записи.
-          console.error('[accounts] запись в хранилище не удалась:', err instanceof Error ? err.message : err);
+          console.error('[accounts] запись в хранилище не удалась: ' + describeError(err));
           for (const id of ids) this.dirtyIds.add(id);
           this.scheduleFlush();
         });
