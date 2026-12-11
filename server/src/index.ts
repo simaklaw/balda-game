@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +135,13 @@ function originAllowed(origin: string | undefined, req: IncomingMessage): boolea
   }
 }
 
+/** Сравнение секретов за постоянное время (без утечки по таймингу). */
+function safeEqual(a: string, b: string): boolean {
+  const ha = createHash('sha256').update(a).digest();
+  const hb = createHash('sha256').update(b).digest();
+  return timingSafeEqual(ha, hb);
+}
+
 const httpServer = createServer((req, res) => {
   const ip = clientIp(req);
   if (!httpLimiter.allow(ip)) {
@@ -158,7 +166,7 @@ const httpServer = createServer((req, res) => {
     const token = process.env.METRICS_TOKEN;
     if (token) {
       const got = req.headers['x-metrics-token'];
-      if (got !== token) {
+      if (typeof got !== 'string' || !safeEqual(got, token)) {
         res.writeHead(403);
         res.end('forbidden');
         return;
