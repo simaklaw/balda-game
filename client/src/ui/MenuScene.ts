@@ -80,7 +80,7 @@ export class MenuScene {
     this.title = new TitleSorts('БАЛДА');
     this.subtitle = new Text({
       text: 'словесная игра для двоих',
-      style: { fontFamily: UI_FONT, fontSize: 18, letterSpacing: 1, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 18, letterSpacing: 0, fill: palette().textDim },
     });
     this.subtitle.anchor.set(0.5);
     this.footer = new Text({ text: dictInfo, style: { fontFamily: UI_FONT, fontSize: 13, fill: palette().textDim } });

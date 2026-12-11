@@ -51,8 +51,8 @@ export function buildResultCard(o: ResultCardOptions): Container {
   // ---- элементы и вертикальная раскладка (координаты внутри карточки) ----
   let y = pad;
   const eyebrow = new Text({
-    text: 'ПАРТИЯ ОКОНЧЕНА',
-    style: { fontFamily: UI_FONT, fontSize: 11, fontWeight: '600', letterSpacing: 3, fill: P.textDim },
+    text: 'Партия окончена',
+    style: { fontFamily: UI_FONT, fontSize: 13, fontWeight: '600', letterSpacing: 0, fill: P.textDim },
   });
   eyebrow.anchor.set(0.5, 0);
   eyebrow.position.set(cardW / 2, y);
@@ -126,9 +126,9 @@ export function buildResultCard(o: ResultCardOptions): Container {
   scoreYou.position.set(colX - colGap, scoreCy);
   scoreOpp.position.set(colX + colGap, scoreCy);
   colon.position.set(colX, scoreCy - 4);
-  const nameStyle = { fontFamily: UI_FONT, fontSize: 12, fontWeight: '600' as const, letterSpacing: 1, fill: P.textDim };
-  const nameYou = new Text({ text: o.names[0].toUpperCase(), style: nameStyle });
-  const nameOpp = new Text({ text: o.names[1].toUpperCase(), style: nameStyle });
+  const nameStyle = { fontFamily: UI_FONT, fontSize: 13, fontWeight: '600' as const, letterSpacing: 0, fill: P.textDim };
+  const nameYou = new Text({ text: o.names[0], style: nameStyle });
+  const nameOpp = new Text({ text: o.names[1], style: nameStyle });
   nameYou.anchor.set(0.5, 0);
   nameOpp.anchor.set(0.5, 0);
   nameYou.position.set(colX - colGap, scoreCy + 36);
@@ -153,11 +153,11 @@ export function buildResultCard(o: ResultCardOptions): Container {
   if (o.stats !== undefined && o.height >= 520) {
     y += 2;
     const rows: [string, string, string][] = [
-      ['СЛОВ', String(o.stats.words[0]), String(o.stats.words[1])],
+      ['Слов', String(o.stats.words[0]), String(o.stats.words[1])],
     ];
     for (const [lab, a, b] of rows) {
-      const mk = (text: string, fill: number, size: number): Text => new Text({ text, style: { fontFamily: UI_FONT, fontSize: size, fontWeight: '600', letterSpacing: size < 12 ? 2 : 0.5, fill } });
-      const label = mk(lab, P.textDim, 10);
+      const mk = (text: string, fill: number, size: number): Text => new Text({ text, style: { fontFamily: UI_FONT, fontSize: size, fontWeight: '600', letterSpacing: 0, fill } });
+      const label = mk(lab, P.textDim, 12);
       const left = mk(a, P.text, 14);
       const right = mk(b, P.text, 14);
       for (const t of [label, left, right]) t.anchor.set(0.5, 0.5);
@@ -178,8 +178,8 @@ export function buildResultCard(o: ResultCardOptions): Container {
   if (o.best !== null && o.best.word !== '') {
     y += 10;
     bestLabel = new Text({
-      text: 'ЛУЧШЕЕ СЛОВО  ·  +' + o.best.points,
-      style: { fontFamily: UI_FONT, fontSize: 11, fontWeight: '600', letterSpacing: 2, fill: P.textDim },
+      text: 'Лучшее слово, +' + o.best.points,
+      style: { fontFamily: UI_FONT, fontSize: 13, fontWeight: '600', letterSpacing: 0, fill: P.textDim },
     });
     bestLabel.anchor.set(0.5, 0);
     bestLabel.position.set(cardW / 2, y);

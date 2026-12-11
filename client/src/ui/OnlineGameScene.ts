@@ -153,8 +153,8 @@ export class OnlineGameScene {
     this.hud = new HudView(app.screen.width, { human: meInit ?? 'Вы', opponent: otherInit ?? 'Соперник' });
     this.view.addChild(this.hud);
     this.words = [
-      new WordsColumn('СЛОВА', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
-      new WordsColumn('СЛОВА', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('Слова', () => palette().player, (w) => showDefinitionOverlay(app, this.view, w)),
+      new WordsColumn('Слова', () => palette().ai, (w) => showDefinitionOverlay(app, this.view, w)),
     ];
     this.view.addChild(this.words[0], this.words[1]);
     // Нажатие на панель игроков — список слов партии и толкования (Викисловарь).
@@ -590,7 +590,7 @@ export class OnlineGameScene {
     for (const side of [0, 1] as const) {
       const p = side === 0 ? me : other;
       this.words[side].setPlayer(this.sideMode ? { name: p.name, score: p.score, active: turnSide === side } : null);
-      if (!this.sideMode) this.words[side].setTitle(p.name.toUpperCase());
+      if (!this.sideMode) this.words[side].setTitle(p.name);
       this.words[side].setEntries(
         this.state.history.filter((h) => h.player === seats[side] && h.word !== '').map((h) => ({ word: h.word, points: h.points })),
       );
@@ -679,7 +679,7 @@ export class OnlineGameScene {
     const count = (p: number): number => this.state.history.filter((h) => h.player === p && h.word !== '').length;
     const money = [over.reason, chips > 0 ? '+' + chips + ' фишек' : '']
       .filter((x) => x !== '')
-      .join(' · ');
+      .join(', ');
     const overlay = buildResultCard({
       headline: over.headline,
       tone: over.tone,
