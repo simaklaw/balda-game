@@ -46,7 +46,7 @@ export class WordsColumn extends Container {
     super();
     this.head = new Text({
       text: title,
-      style: { fontFamily: UI_FONT, fontSize: 11, fontWeight: '600', letterSpacing: 1.5, fill: palette().textDim },
+      style: { fontFamily: UI_FONT, fontSize: 12, fontWeight: '600', letterSpacing: 0, fill: palette().textDim },
     });
     this.head.anchor.set(0, 0.5);
     this.playerInitial = new Text({ text: '?', style: { fontFamily: LETTER_FONT, fontSize: 20, fontWeight: '700', fill: palette().letterText } });
