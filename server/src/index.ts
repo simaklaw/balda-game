@@ -11,6 +11,7 @@ import { parseClientMessage } from './protocol';
 import type { ServerMessage } from './protocol';
 import { PlayerStore } from './PlayerStore';
 import { AccountStore } from './accounts';
+import { UpstashAccountBackend } from './accountBackend';
 import { Authenticator } from './auth';
 import { createRateLimiter } from './rateLimit';
 import type { PlayerConnection } from './Room';
@@ -55,7 +56,16 @@ const playerStore = new PlayerStore(PLAYERS_PATH);
 playerStore.load();
 
 const accountStore = new AccountStore(ACCOUNTS_PATH);
-accountStore.load();
+const upstashUrl = process.env.UPSTASH_REDIS_REST_URL;
+const upstashToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+if (upstashUrl && upstashToken) {
+  // Бесплатные хостинги стирают диск при перезапуске: аккаунты живут в Upstash Redis.
+  accountStore.useBackend(new UpstashAccountBackend(upstashUrl, upstashToken));
+  await accountStore.loadRemote();
+  console.log('[server] аккаунты: Upstash Redis, загружено ' + accountStore.size);
+} else {
+  accountStore.load();
+}
 const authenticator = new Authenticator(accountStore, {
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
   vkAppSecret: process.env.VK_APP_SECRET,
@@ -530,8 +540,7 @@ httpServer.listen(PORT, () => {
 function shutdown(): void {
   matchmaker.dispose();
   playerStore.dispose();
-  accountStore.dispose();
-  httpServer.close(() => process.exit(0));
+  void accountStore.drain().finally(() => httpServer.close(() => process.exit(0)));
   setTimeout(() => process.exit(0), 2000).unref();
 }
 

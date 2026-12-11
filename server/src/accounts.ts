@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CHIPS_PER_WIN } from './elo';
+import type { AccountBackend } from './accountBackend';
 
 /** Стартовый рейтинг нового аккаунта. */
 export const START_RATING = 1000;
@@ -63,7 +64,7 @@ function externalKey(provider: Provider, externalId: string): string {
   return provider + ':' + externalId;
 }
 
-function isAccount(value: unknown): value is Account {
+export function isAccount(value: unknown): value is Account {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
   return (
@@ -97,6 +98,10 @@ export class AccountStore {
   private readonly maxAccounts: number;
   private readonly debounceMs: number;
   private fullCount = 0;
+  /** Внешнее хранилище (Upstash); null — файл по path. */
+  private remote: AccountBackend | null = null;
+  private readonly dirtyIds = new Set<string>();
+  private pending: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly path: string,
@@ -105,6 +110,40 @@ export class AccountStore {
   ) {
     this.maxAccounts = maxAccounts ?? Number(process.env.MAX_ACCOUNTS ?? 100_000);
     this.debounceMs = debounceMs;
+  }
+
+  /** Подключить внешнее хранилище: аккаунты читаются из него, а не из файла. */
+  useBackend(backend: AccountBackend): void {
+    this.remote = backend;
+  }
+
+  /** Асинхронная загрузка из внешнего хранилища (3 попытки; при сбое сервер лучше не стартует, чем затрёт чужие аккаунты). */
+  async loadRemote(): Promise<void> {
+    if (this.remote === null) return;
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const rows = await this.remote.loadAll();
+        this.accounts.clear();
+        this.byExternal.clear();
+        for (const value of rows) {
+          if (!isAccount(value)) continue;
+          this.accounts.set(value.id, value);
+          this.byExternal.set(externalKey(value.provider, value.externalId), value.id);
+        }
+        return;
+      } catch (err) {
+        lastError = err;
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+      }
+    }
+    throw new Error('Не удалось загрузить аккаунты из хранилища: ' + String(lastError));
+  }
+
+  /** Дождаться отправки изменений (для корректной остановки). */
+  async drain(): Promise<void> {
+    this.flush();
+    await this.pending;
   }
 
   load(): void {
@@ -144,7 +183,7 @@ export class AccountStore {
     if (existing !== null) {
       existing.displayName = sanitizeDisplayName(name);
       existing.lastSeenAt = Date.now();
-      this.scheduleFlush();
+      this.scheduleFlush(existing.id);
       return { account: existing, secret: null };
     }
     if (this.accounts.size >= this.maxAccounts) {
@@ -172,7 +211,7 @@ export class AccountStore {
     };
     this.accounts.set(account.id, account);
     this.byExternal.set(externalKey(provider, externalId), account.id);
-    this.scheduleFlush();
+    this.scheduleFlush(account.id);
     return { account, secret };
   }
 
@@ -193,14 +232,14 @@ export class AccountStore {
     if (a === undefined) return;
     a.displayName = sanitizeDisplayName(name);
     a.lastSeenAt = Date.now();
-    this.scheduleFlush();
+    this.scheduleFlush(id);
   }
 
   setBanned(id: string, banned: boolean): void {
     const a = this.accounts.get(id);
     if (a === undefined) return;
     a.banned = banned;
-    this.scheduleFlush();
+    this.scheduleFlush(id);
   }
 
   applyResult(id: string, newRating: number, won: boolean): void {
@@ -215,7 +254,7 @@ export class AccountStore {
       a.chips += CHIPS_PER_WIN;
     }
     a.lastSeenAt = Date.now();
-    this.scheduleFlush();
+    this.scheduleFlush(id);
   }
 
   get size(): number {
@@ -230,6 +269,23 @@ export class AccountStore {
     if (this.flushTimer !== null) {
       clearTimeout(this.flushTimer);
       this.flushTimer = null;
+    }
+    if (this.remote !== null) {
+      this.dirty = false;
+      if (this.dirtyIds.size === 0) return;
+      const ids = [...this.dirtyIds];
+      this.dirtyIds.clear();
+      const changed = ids.map((id) => this.accounts.get(id)).filter((a): a is Account => a !== undefined);
+      const backend = this.remote;
+      this.pending = this.pending
+        .then(() => backend.save(changed))
+        .catch((err: unknown) => {
+          // Сбой базы не роняет игру: возвращаем в очередь и пробуем при следующей записи.
+          console.error('[accounts] запись в хранилище не удалась:', err instanceof Error ? err.message : err);
+          for (const id of ids) this.dirtyIds.add(id);
+          this.scheduleFlush();
+        });
+      return;
     }
     if (!this.dirty && this.accounts.size === 0 && !existsSync(this.path)) return;
     this.dirty = false;
@@ -249,8 +305,9 @@ export class AccountStore {
     this.flush();
   }
 
-  private scheduleFlush(): void {
+  private scheduleFlush(id?: string): void {
     this.dirty = true;
+    if (id !== undefined) this.dirtyIds.add(id);
     if (this.flushTimer !== null) return;
     this.flushTimer = setTimeout(() => {
       this.flushTimer = null;

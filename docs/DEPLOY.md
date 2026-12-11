@@ -28,6 +28,7 @@ curl http://localhost:3001/health
 | `PLAYERS_PATH`          | `data/players.json`                 | Файл профилей (JSON)                  |
 | `ALLOWED_ORIGINS`       | пусто (только same-origin)          | Разрешённые Origin для WS, через запятую |
 | `TRUST_PROXY`           | `0`                                 | `1` — брать IP клиента из `X-Forwarded-For` (только за своим Caddy/nginx; иначе заголовок подделывается) |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | _(пусто)_ | Если заданы оба — аккаунты, рейтинг и фишки хранятся в Upstash Redis (переживают перезапуск на хостингах с временным диском); иначе файл `ACCOUNTS_PATH`. Запись — пачкой изменённых аккаунтов раз в 2 с, при сбое сети повтор |
 | `MAX_SOCKETS_PER_IP`    | `8`                                 | Лимит одновременных WS-соединений с одного IP |
 | `MAX_MESSAGES_PER_WINDOW` | `60`                              | Лимит сообщений за окно 10 с (флуд → закрытие) |
 | `MAX_ROOMS`             | `256`                               | Лимит одновременных комнат (защита памяти от ботов) |
