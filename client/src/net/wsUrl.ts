@@ -2,9 +2,19 @@
  * Адрес WebSocket-сервера:
  * явный override (window.BALDA_WS_URL / localStorage) → иначе тот же хост.
  */
+/** Рабочий игровой сервер: клиент на GitHub Pages / площадках живёт на другом хосте, чем сервер. */
+export const PRODUCTION_WS_URL = 'wss://balda-server-mrp1.onrender.com/ws';
+
+function isLocalHost(host: string): boolean {
+  const name = host.split(':')[0] ?? '';
+  return name === 'localhost' || name === '127.0.0.1' || /^(192\.168|10)\./.test(name) || name.endsWith('.local');
+}
+
 export function resolveWsUrl(protocol: string, host: string, override: string | null): string {
   const clean = override?.trim() ?? '';
   if (clean !== '') return clean;
+  // Сервер раздаёт и клиента (локальная разработка, Docker) — тот же хост; иначе — рабочий сервер.
+  if (!isLocalHost(host) && !host.endsWith('onrender.com')) return PRODUCTION_WS_URL;
   const secure = protocol === 'https:' || protocol === 'wss:';
   return (secure ? 'wss://' : 'ws://') + host + '/ws';
 }

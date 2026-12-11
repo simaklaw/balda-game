@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveWsUrl } from './wsUrl';
+import { PRODUCTION_WS_URL, resolveWsUrl } from './wsUrl';
 import { parseServerMessage } from './protocol';
 
 describe('resolveWsUrl', () => {
@@ -8,7 +8,13 @@ describe('resolveWsUrl', () => {
   });
 
   it('https-страница → wss://', () => {
-    expect(resolveWsUrl('https:', 'games.example', null)).toBe('wss://games.example/ws');
+    expect(resolveWsUrl('https:', 'balda-server-mrp1.onrender.com', null)).toBe(
+      'wss://balda-server-mrp1.onrender.com/ws',
+    );
+  });
+
+  it('со статического хоста (Pages, площадки) — рабочий сервер', () => {
+    expect(resolveWsUrl('https:', 'simaklaw.github.io', null)).toBe(PRODUCTION_WS_URL);
   });
 
   it('явный override побеждает', () => {
