@@ -12,11 +12,11 @@
 - `shared/src/types` — 7
 - `client/src/audio/Sound` — 7
 - `shared/src/letters` — 6
+- `server/src/accounts` — 5
 - `client/src/economy/econ` — 5
 - `client/src/net/GameNet` — 5
 - `client/src/ui/safeArea` — 5
 - `shared/src/board` — 4
-- `shared/src/dawg` — 4
 
 ## shared/src
 
@@ -42,11 +42,12 @@
 - **Matchmaker.ts** (206 стр.) экспорт: MatchmakerOptions, JoinResult, Matchmaker · импорт: server:PlayerStore, server:Room, server:accounts
 - **PlayerStore.ts** (118 стр.) экспорт: START_RATING, PlayerRecord, nameKey, PlayerStore · импорт: server:elo
 - **Room.ts** (428 стр.) экспорт: RECONNECT_MS, TURN_MS, DEFAULT_RATING, PlayerConnection, RoomOptions, RoomOutcome, Room · импорт: server:elo, server:protocol
-- **accounts.ts** (261 стр.) экспорт: START_RATING, Provider, Account, isProvider, sanitizeDisplayName, hashSecret, generateSecret, verifySecretHash, … · импорт: server:elo
+- **accountBackend.ts** (68 стр.) экспорт: AccountBackend, UpstashAccountBackend · импорт: server:accounts
+- **accounts.ts** (318 стр.) экспорт: START_RATING, Provider, Account, isProvider, sanitizeDisplayName, hashSecret, generateSecret, verifySecretHash, … · импорт: server:accountBackend, server:elo
 - **auth.ts** (465 стр.) экспорт: AuthRequest, AuthResult, AuthEnv, Authenticator, TelegramUser, verifyTelegramInitData, verifyVkLaunchParams, verifyOkLaunchParams · импорт: server:accounts
 - **dictionary.ts** (38 стр.) экспорт: LoadedDictionary, loadDictionary
 - **elo.ts** (32 стр.) экспорт: CHIPS_PER_WIN, kFactor, calcElo
-- **index.ts** (549 стр.) экспорт: — · импорт: server:Matchmaker, server:PlayerStore, server:Room, server:accounts, server:auth, server:dictionary, server:metrics, server:protocol, server:rateLimit
+- **index.ts** (558 стр.) экспорт: — · импорт: server:Matchmaker, server:PlayerStore, server:Room, server:accountBackend, server:accounts, server:auth, server:dictionary, server:metrics, server:protocol, server:rateLimit
 - **metrics.ts** (69 стр.) экспорт: Metrics
 - **protocol.ts** (209 стр.) экспорт: RoomState, PlayerProfile, AuthProvider, ClientMessage, ServerMessage, parseClientMessage
 - **rateLimit.ts** (58 стр.) экспорт: RateLimiterOptions, RateLimiter, createRateLimiter
