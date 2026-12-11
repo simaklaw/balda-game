@@ -24,7 +24,8 @@ COPY client/public/dict/words.txt client/public/dict/words.txt
 RUN addgroup -S balda && adduser -S balda -G balda && mkdir -p /data && chown -R balda:balda /data
 
 ENV PORT=3001 \
-    PLAYERS_PATH=/data/players.json
+    PLAYERS_PATH=/data/players.json \
+    ACCOUNTS_PATH=/data/accounts.json
 # Профили игроков переживают пересоздание контейнера: том на /data.
 VOLUME ["/data"]
 

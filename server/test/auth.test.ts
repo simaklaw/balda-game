@@ -102,6 +102,20 @@ describe('verifyTelegramInitData', () => {
 });
 
 describe('Authenticator', () => {
+  it('guest: присланный externalId не даёт занять чужой гостевой аккаунт', () => {
+    const store = tmpStore();
+    const auth = new Authenticator(store, {});
+    const victim = auth.authenticate({ provider: 'guest', name: 'Жертва' });
+    const attacker = auth.authenticate({
+      provider: 'guest',
+      name: 'Атакующий',
+      externalId: victim.account!.externalId,
+    });
+    expect(attacker.ok).toBe(true);
+    expect(attacker.account!.id).not.toBe(victim.account!.id);
+    store.dispose();
+  });
+
   it('guest: создание возвращает секрет; верный секрет → успех', () => {
     const store = tmpStore();
     const auth = new Authenticator(store, {});
