@@ -316,7 +316,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.quickMatch(conn, name, authed.accountId);
+          const res = matchmaker.quickMatch(conn, name, authed.accountId ?? undefined);
           accountByPlayerId.set(res.playerId, authed.accountId!);
           sessions.set(socket, {
             accountId: authed.accountId,
@@ -340,7 +340,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.createRoom(conn, name, authed.accountId);
+          const res = matchmaker.createRoom(conn, name, authed.accountId ?? undefined);
           accountByPlayerId.set(res.playerId, authed.accountId!);
           sessions.set(socket, {
             accountId: authed.accountId,
@@ -364,7 +364,7 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           dropPreviousSession(socket);
           const acc = accountStore.findById(authed.accountId!);
           const name = acc?.displayName ?? msg.name;
-          const res = matchmaker.joinRoom(msg.roomId, conn, name, authed.accountId);
+          const res = matchmaker.joinRoom(msg.roomId, conn, name, authed.accountId ?? undefined);
           if (res === null) {
             sendTo(socket, { type: 'error', message: 'Комната недоступна' });
             break;
