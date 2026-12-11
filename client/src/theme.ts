@@ -83,10 +83,10 @@ export const DARK: Palette = {
 };
 
 export const LIGHT: Palette = {
-  // Дневная версия: кремовая бумага, графитовые нейтрали, тот же апельсин, затемнённый.
-  bg: 0xefe7da,
-  panel: 0xf7efe0,
-  panelBorder: 0xcdbfa8,
+  // Дневная версия: тёплый крем и коричневые чернила (палитра сайта студии), тот же апельсин, затемнённый.
+  bg: 0xf6e4cf,
+  panel: 0xfff9f2,
+  panelBorder: 0xd9c4aa,
   accent: ACCENT.day,
   accentDark: ACCENT.dayDk,
   ai: 0x5a6b78,
@@ -98,15 +98,15 @@ export const LIGHT: Palette = {
   sheetLine: 0x6e82a0,
   cellNew: ACCENT.day,
   cellPath: 0x5f6468,
-  text: 0x1b1d20,
-  textDim: 0x5f646a,
+  text: 0x321c04,
+  textDim: 0x6b5238,
   letterText: 0x15171b,
   danger: ACCENT.dayDk,
   success: 0x35704c,
   player: 0x5f6468,
   gold: 0x5f6468,
   tileEdge: 0x8d8574,
-  bgGlow: 0xf8f0e4,
+  bgGlow: 0xfff9f2,
   frame: 0xbdb2a0,
   frameEdge: 0x45403a,
   sheen: [0x8a8478, 0x8a8478, 0x8a8478],
