@@ -22,12 +22,14 @@ export interface ButtonOptions {
   sfx?: SoundName | 'none';
   /** Параметр звука (например, высота ноты у выбора варианта). */
   sfxArg?: number;
+  /** Форма: 'pill' (по умолчанию) — капсула; 'tile' — малый радиус (клавиши, мелкие плашки). */
+  shape?: 'pill' | 'tile';
   onTap: () => void;
 }
 
 /** Толщина «нижней грани» кнопки (объём). */
 const LIP = TOKEN_LIP.btn;
-const RADIUS = TOKEN_RADIUS.btn;
+const TILE_RADIUS = TOKEN_RADIUS.btn;
 
 /**
  * Кнопка с объёмом: верхняя грань + тёмная нижняя кромка + блик.
@@ -66,6 +68,12 @@ export class Button extends Container {
   private magX = 0;
   private magY = 0;
   private magS = 1;
+
+  /** Радиус скругления: у капсулы — половина высоты лица. */
+  private get radius(): number {
+    const { shape, height } = this.options;
+    return shape === 'tile' ? TILE_RADIUS : Math.max(TILE_RADIUS, (height - LIP) / 2);
+  }
   constructor(options: ButtonOptions) {
     super();
     this.options = options;
@@ -191,6 +199,7 @@ export class Button extends Container {
     const bright = luminance(base) > 0.28;
     const accentLike = this.enabled && (base === p.accent || base === p.accentDark || this.options.color === p.accent);
     const faceH = height - LIP;
+    const RADIUS = this.radius;
     this.bg.clear();
     // Основание плиты: тень и нижняя грань цвета кнопки.
     drawSlab(this.bg, { x: 0, y: 0, w: width, h: height, lip: LIP, radius: RADIUS, face: base, edge: shade(base, -0.62), layer: 'base' });

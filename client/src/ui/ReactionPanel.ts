@@ -44,6 +44,7 @@ export function showReactionPanel(app: Application, parent: Container, onPick: (
   REACTIONS.forEach((text, i) => {
     const b = new Button({
       caption: text,
+      shape: 'tile',
       sfx: 'tap',
       width: bw,
       height: btnH,

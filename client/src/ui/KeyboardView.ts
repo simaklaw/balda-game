@@ -62,6 +62,7 @@ export class KeyboardView extends Container {
       for (const letter of letters) {
         const key = new Button({
           caption: letter.toUpperCase(),
+          shape: 'tile',
           width: keyWidth,
           height: keyHeight,
           color: palette().panel,
