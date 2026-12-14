@@ -34,6 +34,9 @@ export interface OnlineGameSceneCallbacks {
 }
 
 const OPPONENT_REVEAL_MS = 900;
+/** Показ нового слова: шаг между буквами и задержка на готовом слове. */
+const REVEAL_STEP_MS = 320;
+const REVEAL_HOLD_MS = 1200;
 const POP_MS = 180;
 const SHAKE_MS = 320;
 const RECONNECT_DELAY_MS = 1500;
@@ -93,6 +96,9 @@ export class OnlineGameScene {
   private controlWidth: number;
   private opponentCell: CellPos | null = null;
   private opponentTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Пошаговый показ слова, только что составленного любым из игроков. */
+  private reveal: { cells: CellPos[]; shown: number } | null = null;
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
   private boardX = 0;
   private boardCellSize = 0;
   private previewFits = true;
@@ -510,6 +516,9 @@ export class OnlineGameScene {
     this.state = state;
     this.board.update(state);
     this.historyLen = state.history.length;
+    if (state.history.length === prevLen + 1 && prevLen > 0) {
+      this.startReveal(state.history[state.history.length - 1]?.path);
+    }
     if (state.history.length > prevLen) {
       const mine = state.history[state.history.length - 1];
       if (mine !== undefined && mine.player === prevYou) sound.play('word', mine.word.length);
@@ -540,6 +549,31 @@ export class OnlineGameScene {
     if (state.status === 'finished' && !this.gameOverShown && this.lastGameOverMsg) {
       this.showGameOver(this.lastGameOverMsg);
     }
+  }
+
+  /** Слово появляется по буквам, от первой к последней, со стрелками (у обоих игроков). */
+  private startReveal(path: readonly CellPos[] | undefined): void {
+    if (this.revealTimer !== null) clearTimeout(this.revealTimer);
+    if (path === undefined || path.length < 2) {
+      this.reveal = null;
+      this.revealTimer = null;
+      return;
+    }
+    const cells = path.map((c) => ({ row: c.row, col: c.col }));
+    this.reveal = { cells, shown: 1 };
+    const tick = (): void => {
+      const r = this.reveal;
+      if (r === null || this.destroyed) return;
+      if (r.shown < r.cells.length) {
+        r.shown += 1;
+        this.revealTimer = setTimeout(tick, r.shown < r.cells.length ? REVEAL_STEP_MS : REVEAL_HOLD_MS);
+      } else {
+        this.reveal = null;
+        this.revealTimer = null;
+      }
+      this.refresh();
+    };
+    this.revealTimer = setTimeout(tick, REVEAL_STEP_MS);
   }
 
   private startPop(cell: CellPos): void {
@@ -615,6 +649,7 @@ export class OnlineGameScene {
         path: snap.path,
         aiCell: this.opponentCell,
         aiPath: [],
+        reveal: this.reveal,
         showPlaceable: this.isMyTurn && snap.phase === 'idle',
       },
     );
@@ -718,6 +753,7 @@ export class OnlineGameScene {
   destroy(): void {
     this.destroyed = true;
     if (this.opponentTimer !== null) clearTimeout(this.opponentTimer);
+    if (this.revealTimer !== null) clearTimeout(this.revealTimer);
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     if (this.shakeActive) {
       this.shakeActive = false;

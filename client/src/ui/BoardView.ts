@@ -3,7 +3,7 @@ import type { CellPos } from '@balda/shared';
 import { LETTER_FONT, palette, shade, themeKind } from '../theme';
 import { RedrawGate, boardSignature, renderStats } from './redrawGate';
 import { linearGradient } from './gradients';
-import { drawSlab, softShadow } from './Slab';
+import { softShadow } from './Slab';
 import { tileMetrics } from './tileMetrics';
 
 export interface BoardHighlight {
@@ -15,6 +15,8 @@ export interface BoardHighlight {
   aiPath: CellPos[];
   /** Show plus sign hint on empty cells */
   showPlaceable: boolean;
+  /** Пошаговый показ только что составленного слова: клетки пути и сколько из них уже показано. */
+  reveal?: { cells: CellPos[]; shown: number } | null;
 }
 
 const NO_HIGHLIGHT: BoardHighlight = {
@@ -136,7 +138,7 @@ export class BoardView extends Container {
         letterView.anchor.set(0.5);
         const { x, y } = this.cellOrigin(row, col);
         const m = tileMetrics(this.cellSize);
-        letterView.position.set(x + m.slot / 2, y + m.slot / 2 - m.lip / 2);
+        letterView.position.set(x + m.slot / 2, y + m.slot / 2);
         letterView.visible = false;
         this.addChild(letterView);
         rowViews.push(letterView);
@@ -213,7 +215,7 @@ export class BoardView extends Container {
 
   /** Фишки: только бумажные плиты уже стоящих букв (новая литера рисуется слоем пути). */
   private redrawTiles(get: (row: number, col: number) => string, newCell: CellPos | null): void {
-    const { slot: size, radius, lip } = tileMetrics(this.cellSize);
+    const { slot: size, radius } = tileMetrics(this.cellSize);
     const { tiles } = this;
     tiles.clear();
     const P = palette();
@@ -221,15 +223,9 @@ export class BoardView extends Container {
       for (let col = 0; col < this.boardSize; col++) {
         if (get(row, col) === '' || (newCell !== null && newCell.row === row && newCell.col === col)) continue;
         const { x, y } = this.cellOrigin(row, col);
-        // Литера: плита (тень, боковая грань, бумажное лицо, блик) + печатная рамка на крупных.
-        tiles.roundRect(x, y + lip + 1, size, size - lip, radius).fill({ color: 0x000000, alpha: 0.4 });
-        drawSlab(tiles, { x, y, w: size, h: size, lip, radius, face: P.cell, edge: P.tileEdge });
-        // Печатная рамка — только на крупных фишках; на мелких она даёт шум.
-        if (size >= 52) {
-          tiles
-            .roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5)
-            .stroke({ width: 1, color: P.tileEdge, alpha: 0.55 });
-        }
+        // Плоская литера: без тени и боковой грани — ровное лицо с тонкой рамкой (комфортно для глаз).
+        tiles.roundRect(x, y, size, size, radius).fill({ color: P.cell });
+        tiles.roundRect(x + 0.5, y + 0.5, size - 1, size - 1, radius).stroke({ width: 1.5, color: P.tileEdge, alpha: 0.55 });
       }
     }
   }
@@ -258,16 +254,17 @@ export class BoardView extends Container {
 
   /** Выделение: новая литера, путь игрока и ход бота — обход только по самим клеткам пути. */
   private redrawPath(highlight: BoardHighlight): void {
-    const { slot: size, radius, lip } = tileMetrics(this.cellSize);
+    const { slot: size, radius } = tileMetrics(this.cellSize);
+    const lip = 0;
     const o = this.overlay;
     o.clear();
     const P = palette();
     const newCell = highlight.newCell;
     if (newCell !== null) {
       const { x, y } = this.cellOrigin(newCell.row, newCell.col);
-      o.roundRect(x - 2, y - 2, size + 4, size + 4, radius + 2).stroke({ width: 6, color: P.cellNew, alpha: 0.22 });
-      o.roundRect(x, y, size, size - lip, radius).fill({ color: P.cell });
-      o.roundRect(x, y, size, size - lip, radius).stroke({ width: 3, color: P.cellNew });
+      // Поставленная буква: сплошная оранжевая плита со светлой буквой — видно сразу.
+      o.roundRect(x - 3, y - 3, size + 6, size + 6, radius + 3).stroke({ width: 5, color: P.cellNew, alpha: 0.3 });
+      o.roundRect(x, y, size, size, radius).fill({ color: P.cellNew });
     }
     // Путь: графитовая плита с светлой буквой (контраст ≥ 4.5 в обеих темах).
     const pathFill = themeKind() === 'dark' ? 0x6d747c : shade(P.gold, -0.12);
@@ -277,6 +274,7 @@ export class BoardView extends Container {
       o.roundRect(x, y, size, size - lip, radius).fill({ color: pathFill });
       o.roundRect(x + 4, y + 4, size - 8, size - lip - 8, 1.5).stroke({ width: 1, color: P.cell, alpha: 0.5 });
     }
+    this.drawReveal(o, highlight.reveal ?? null, size, radius);
     const ai = highlight.aiCell;
     for (const c of highlight.aiPath) {
       if (this.isNewCell(highlight, c.row, c.col) || (ai !== null && ai.row === c.row && ai.col === c.col)) continue;
@@ -290,9 +288,47 @@ export class BoardView extends Container {
     }
   }
 
+  /** Показ слова от первой буквы к последней: клетки по порядку, между ними стрелки. */
+  private drawReveal(o: Graphics, reveal: { cells: CellPos[]; shown: number } | null, size: number, radius: number): void {
+    if (reveal === null) return;
+    const P = palette();
+    const n = Math.min(reveal.shown, reveal.cells.length);
+    const centers = reveal.cells.slice(0, n).map((c) => {
+      const { x, y } = this.cellOrigin(c.row, c.col);
+      return { x, y, cx: x + size / 2, cy: y + size / 2 };
+    });
+    centers.forEach((c, i) => {
+      const last = i === n - 1;
+      o.roundRect(c.x, c.y, size, size, radius).fill({ color: P.accent, alpha: last ? 0.45 : 0.28 });
+      o.roundRect(c.x + 1.5, c.y + 1.5, size - 3, size - 3, radius).stroke({ width: last ? 4 : 3, color: P.accent });
+    });
+    const w = Math.max(3, Math.round(size * 0.07));
+    const head = Math.max(6, size * 0.16);
+    for (let i = 1; i < centers.length; i++) {
+      const a = centers[i - 1]!;
+      const b = centers[i]!;
+      const dx = Math.sign(b.cx - a.cx);
+      const dy = Math.sign(b.cy - a.cy);
+      const x1 = a.cx + dx * size * 0.34;
+      const y1 = a.cy + dy * size * 0.34;
+      const x2 = b.cx - dx * size * 0.34;
+      const y2 = b.cy - dy * size * 0.34;
+      o.moveTo(x1, y1).lineTo(x2, y2).stroke({ width: w, color: P.accentDark, cap: 'round' });
+      // Наконечник: треугольник в конце, поперёк направления.
+      const px = -dy;
+      const py = dx;
+      o.moveTo(x2 + dx * head * 0.6, y2 + dy * head * 0.6)
+        .lineTo(x2 - dx * head * 0.4 + px * head * 0.7, y2 - dy * head * 0.4 + py * head * 0.7)
+        .lineTo(x2 - dx * head * 0.4 - px * head * 0.7, y2 - dy * head * 0.4 - py * head * 0.7)
+        .closePath()
+        .fill({ color: P.accentDark });
+    }
+  }
+
   /** Тексты букв: меняем только то, что действительно изменилось. */
   private syncLetters(get: (row: number, col: number) => string, highlight: BoardHighlight): void {
-    const { slot: size, lip } = tileMetrics(this.cellSize);
+    const { slot: size } = tileMetrics(this.cellSize);
+    const lip = 0;
     const P = palette();
     const inPath = new Set(highlight.path.map((c) => c.row * this.boardSize + c.col));
     for (let row = 0; row < this.boardSize; row++) {
@@ -303,7 +339,7 @@ export class BoardView extends Container {
         if (view.text !== letter) view.text = letter;
         const visible = letter !== '';
         if (view.visible !== visible) view.visible = visible;
-        const fill = isNew ? shade(P.cellNew, -0.35) : inPath.has(row * this.boardSize + col) ? P.cell : P.letterText;
+        const fill = isNew ? 0xffffff : inPath.has(row * this.boardSize + col) ? P.cell : P.letterText;
         if (this.lastFill.get(view) !== fill) {
           view.style.fill = fill;
           this.lastFill.set(view, fill);
