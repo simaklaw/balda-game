@@ -67,6 +67,8 @@ export interface MoveHistoryEntry {
   points: number;
   letter: string;
   cell: CellPos;
+  /** Путь слова по клеткам (для подсветки у соперника); у старых записей может отсутствовать. */
+  path?: CellPos[];
 }
 
 export type GameStatus = 'playing' | 'finished';

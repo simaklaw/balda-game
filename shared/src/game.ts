@@ -63,6 +63,7 @@ export class Game {
       // Нормализуем так же, как Board.set: буква в истории совпадает с буквой на поле.
       letter: normalizeLetter(move.letter),
       cell: move.cell,
+      path: move.path.map((c) => ({ row: c.row, col: c.col })),
     });
     this.usedWords.add(word!);
     this.nextTurn();
