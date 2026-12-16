@@ -291,6 +291,13 @@ export class Room {
   }
 
   /** Снимок состояния с точки зрения игрока you. */
+  /** Отправить игроку актуальное состояние (сверка после потери сообщений). */
+  resync(playerId: string): void {
+    const index = this.indexOfPlayer(playerId);
+    if (index < 0) return;
+    this.slots[index]?.conn?.send({ type: 'state', state: this.stateFor(index) });
+  }
+
   stateFor(you: number): RoomState {
     const size = this.game.board.size;
     const board: string[][] = [];

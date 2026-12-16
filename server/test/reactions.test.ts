@@ -84,3 +84,14 @@ describe('быстрые реакции', () => {
     expect(a.reactions()).toHaveLength(0);
   });
 });
+
+describe('resync и path в истории', () => {
+  it('resync шлёт игроку актуальный state, чужому playerId — ничего', () => {
+    const { room, a, pa } = fullRoom();
+    const before = a.messages.length;
+    room.resync(pa.playerId);
+    room.resync('нет-такого');
+    expect(a.messages.length).toBe(before + 1);
+    expect(a.messages[a.messages.length - 1]?.type).toBe('state');
+  });
+});

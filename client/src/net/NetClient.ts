@@ -64,6 +64,18 @@ export class NetClient {
         return;
       }
       this.closedByUser = false;
+      const old = this.ws;
+      if (old !== null) {
+        // Зависшее соединение: отцепляем обработчики, чтобы его поздний onclose не запускал лишний reconnect.
+        old.onclose = null;
+        old.onmessage = null;
+        old.onerror = null;
+        try {
+          old.close();
+        } catch {
+          /* уже закрыто */
+        }
+      }
       this.ws = ws;
       let settled = false;
       ws.onopen = () => {

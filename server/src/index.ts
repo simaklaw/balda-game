@@ -497,6 +497,15 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
           sendTo(socket, { type: 'profile', name, profile: matchmaker.getProfile(name) });
           break;
         }
+        case 'ping': {
+          const session = sessions.get(socket);
+          const room =
+            session?.roomId !== null && session?.roomId !== undefined
+              ? matchmaker.getRoom(session.roomId)
+              : undefined;
+          if (session?.playerId && room) room.resync(session.playerId);
+          break;
+        }
         case 'leave': {
           const session = sessions.get(socket);
           const room =

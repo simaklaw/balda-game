@@ -51,7 +51,8 @@ export type ClientMessage =
   | { type: 'react'; id: number }
   | { type: 'reconnect'; roomId: string; playerId: string; token: string }
   | { type: 'leave' }
-  | { type: 'profile'; name?: string };
+  | { type: 'profile'; name?: string }
+  | { type: 'ping' };
 
 export type ServerMessage =
   | {
