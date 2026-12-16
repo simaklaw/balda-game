@@ -10,6 +10,7 @@ import { Metrics } from './metrics';
 import { parseClientMessage } from './protocol';
 import type { ServerMessage } from './protocol';
 import { PlayerStore } from './PlayerStore';
+import { originMatches } from './origin';
 import { AccountStore } from './accounts';
 import { UpstashAccountBackend } from './accountBackend';
 import { Authenticator } from './auth';
@@ -140,7 +141,7 @@ function requireAuth(socket: WebSocket): Session | null {
 
 function originAllowed(origin: string | undefined, req: IncomingMessage): boolean {
   if (!origin) return true;
-  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  if (originMatches(origin, ALLOWED_ORIGINS)) return true;
   const host = req.headers.host;
   if (host === undefined) return false;
   try {
@@ -208,6 +209,8 @@ const wss = new WebSocketServer({
       callback(true);
     } else {
       metrics.inc('balda_ws_rejected_total');
+      // Видно в логах хостинга, какой именно Origin надо добавить в ALLOWED_ORIGINS (без секретов).
+      console.warn('[server] отклонён Origin:', String(info.origin ?? '').slice(0, 200));
       callback(false, 403, 'Origin запрещён');
     }
   },

@@ -36,7 +36,7 @@ curl http://localhost:3001/health
 | `HTTP_RATE_LIMIT`       | `120`                               | Запросов к `/health` и `/metrics` с одного IP за минуту (429 при превышении) |
 
 За обратным прокси укажите в `ALLOWED_ORIGINS` адреса площадок
-(например, `https://yandex.ru/games,https://games.s3.yandex.net`) — иначе
+(точные адреса или маски поддоменов, например `https://simaklaw.github.io,https://*.games.s3.yandex.net`; полный список — в docs/RELEASE.md) — иначе
 браузерные клиенты с чужим Origin получат 403. Не-браузерные клиенты
 (без Origin) не ограничиваются.
 
