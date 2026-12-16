@@ -1,0 +1,32 @@
+name: Release zips
+# Архивы сборок для загрузки на площадки (Яндекс Игры, VK Игры, Одноклассники, Telegram).
+# Запуск вручную: Actions → Release zips → Run workflow. Архивы — в разделе Artifacts запуска.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zips:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [yandex, vk, ok, telegram]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:${{ matrix.target }}
+      - run: node scripts/check-dist.mjs client/dist/${{ matrix.target }} ${{ matrix.target }}
+      - name: Архив (index.html в корне)
+        run: |
+          cd client/dist/${{ matrix.target }}
+          zip -qr "$GITHUB_WORKSPACE/balda-${{ matrix.target }}.zip" .
+          ls -l "$GITHUB_WORKSPACE/balda-${{ matrix.target }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balda-${{ matrix.target }}
+          path: balda-${{ matrix.target }}.zip
+          retention-days: 30
