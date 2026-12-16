@@ -210,3 +210,9 @@ describe('Matchmaker: рейтинг привязан к аккаунту, а н
     players.dispose();
   });
 });
+
+describe('протокол: ping', () => {
+  it('ping принимается как сообщение клиента', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'ping' }))).toEqual({ type: 'ping' });
+  });
+});

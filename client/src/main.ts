@@ -11,6 +11,8 @@ import { setTheme } from './theme';
 import { palette, themeKind, pageBackground } from './theme';
 import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock } from './audio/Sound';
+import { NetClient } from './net/NetClient';
+import { detectWsOverride, resolveWsUrl } from './net/wsUrl';
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
 import { OnlineGameScene } from './ui/OnlineGameScene';
@@ -220,6 +222,14 @@ async function bootstrap(): Promise<void> {
       /* сбой рекламы не должен ломать игру */
     }
   };
+  // Баннер только в меню и лобби; на время партии скрываем (не перекрываем поле).
+  const banner = (visible: boolean): void => {
+    try {
+      void (visible ? adapter.showBanner?.() : adapter.hideBanner?.());
+    } catch {
+      /* реклама не должна ломать игру */
+    }
+  };
   const afterGameOver = async (next: () => void): Promise<void> => {
     await maybeShowInterstitial();
     next();
@@ -252,7 +262,8 @@ async function bootstrap(): Promise<void> {
   };
 
   /** Онлайн-партия: по её окончании выходим в меню (с рекламой между партиями). */
-  const startOnline = (net: GameNet, state: RoomState): void =>
+  const startOnline = (net: GameNet, state: RoomState): void => {
+    banner(false);
     setScene(
       new OnlineGameScene(app, net, state, {
         onMenu: () => {
@@ -261,12 +272,57 @@ async function bootstrap(): Promise<void> {
         },
       }),
     );
+  };
+
+  /**
+   * Возврат в партию после перезагрузки страницы: если сервер ещё держит слот игрока,
+   * показываем партию; иначе забываем сессию и открываем меню.
+   */
+  const resumeSavedGame = async (): Promise<boolean> => {
+    let resolveState: (s: RoomState | null) => void = () => undefined;
+    const first = new Promise<RoomState | null>((resolve) => {
+      resolveState = resolve;
+    });
+    const net = new NetClient(
+      resolveWsUrl(window.location.protocol, window.location.host, detectWsOverride()),
+      {
+        onMessage: (msg) => {
+          if (msg.type === 'state') resolveState(msg.state);
+          else if (msg.type === 'error' || msg.type === 'game-over') resolveState(null);
+        },
+        onClose: () => resolveState(null),
+      },
+      adapter.storage,
+    );
+    const timer = setTimeout(() => resolveState(null), 8000);
+    try {
+      if (!(await net.reconnect())) {
+        clearTimeout(timer);
+        net.close();
+        return false;
+      }
+      const state = await first;
+      clearTimeout(timer);
+      if (state === null || state.status !== 'playing') {
+        await net.forgetSession();
+        net.close();
+        return false;
+      }
+      startOnline(net, state);
+      return true;
+    } catch {
+      clearTimeout(timer);
+      net.close();
+      return false;
+    }
+  };
 
   const showFriend = (): void => {
     openFriendDialog({ name: playerName, dawg, onReady: startOnline });
   };
 
   const showLobby = (): void => {
+    banner(true);
     setScene(
       new LobbyScene(
         app,
@@ -297,6 +353,7 @@ async function bootstrap(): Promise<void> {
   };
   const showMenu = (): void => {
     syncSystemTheme();
+    banner(true);
     // Видимость состояния словаря в подвале меню.
     const dictInfo =
       loaded.source === 'full' ? 'Словарь: ' + loaded.size.toLocaleString('ru-RU') + ' слов' : 'Словарь: ограниченный';
@@ -329,7 +386,7 @@ async function bootstrap(): Promise<void> {
     showMenu();
     markShotReady();
   } else if (launchRoom !== null) showLobby();
-  else showMenu();
+  else if (!(await resumeSavedGame())) showMenu();
 
   // Сообщаем платформе, что игра полностью загрузилась (требование Яндекс Игр).
   await adapter.ready();

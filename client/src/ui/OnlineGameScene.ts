@@ -40,7 +40,10 @@ const REVEAL_HOLD_MS = 1200;
 const POP_MS = 180;
 const SHAKE_MS = 320;
 const RECONNECT_DELAY_MS = 1500;
-const MAX_RECONNECT_ATTEMPTS = 3;
+const MAX_RECONNECT_ATTEMPTS = 20;
+/** Сверка состояния с сервером и порог тишины, после которого связь считается мёртвой. */
+const HEARTBEAT_MS = 10_000;
+const SILENCE_MS = 30_000;
 
 function formatClock(ms: number): string {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
@@ -114,6 +117,8 @@ export class OnlineGameScene {
   private gameOverOverlay: Container | null = null;
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
+  private lastMsgAt = Date.now();
   private historyLen = 0;
   private lastGameOverMsg: Extract<ServerMessage, { type: 'game-over' }> | null = null;
 
@@ -249,6 +254,8 @@ export class OnlineGameScene {
     app.stage.on('pointerup', this.stageUp);
     app.stage.on('pointerupoutside', this.stageUp);
     this.app.renderer.on('resize', this.onResize);
+    this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_MS);
+    document.addEventListener('visibilitychange', this.onVisible);
     resetAnnouncements();
     window.addEventListener('keydown', this.onKey);
     app.ticker.add(this.onTicker);
@@ -351,12 +358,19 @@ export class OnlineGameScene {
   private stageMove = (e: { global: { x: number; y: number } }): void => {
     if (!this.dragActive || this.selection.snapshot.phase !== 'building') return;
     const cell = this.hitCell(e.global.x, e.global.y);
+    if (this.suppressCell !== null) {
+      if (cell !== null && cell.row === this.suppressCell.row && cell.col === this.suppressCell.col) return;
+      this.suppressCell = null;
+    }
     if (cell && this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
     this.refresh();
   };
 
+  private suppressCell: CellPos | null = null;
+
   private stageUp = (): void => {
     this.dragActive = false;
+    this.suppressCell = null;
   };
 
   private readonly btnReact: Button;
@@ -396,8 +410,13 @@ export class OnlineGameScene {
     if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (!cell) return;
     const phase = this.selection.snapshot.phase;
+    this.suppressCell = null;
     if (phase === 'building') {
-      if (this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
+      if (this.selection.undoLastAt(cell.row, cell.col)) {
+        // Тап по последней выбранной клетке снимает её; пока палец на ней, перетаскивание не вернёт выбор.
+        this.suppressCell = cell;
+        sound.play('tap');
+      } else if (this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
     } else {
       if (this.selection.tapCell(cell.row, cell.col)) sound.play('tap');
       this.keyboard.visible = this.selection.snapshot.phase === 'choosingLetter';
@@ -478,6 +497,8 @@ export class OnlineGameScene {
   }
 
   private handleMessage(msg: ServerMessage): void {
+    this.lastMsgAt = Date.now();
+    if (msg.type !== 'error') this.reconnectAttempts = 0;
     if (msg.type === 'error') {
       sound.play('error');
       this.triggerShake();
@@ -734,6 +755,21 @@ export class OnlineGameScene {
     this.view.addChild(overlay);
   }
 
+  /** Раз в 10 с просим у сервера актуальное состояние; тишина дольше 30 с — связь мертва, переподключаемся. */
+  private beat(): void {
+    if (this.destroyed || this.gameOverShown || this.state.status !== 'playing') return;
+    if (Date.now() - this.lastMsgAt > SILENCE_MS) {
+      this.lastMsgAt = Date.now();
+      this.scheduleReconnect();
+      return;
+    }
+    this.net.send({ type: 'ping' });
+  }
+
+  private onVisible = (): void => {
+    if (document.visibilityState === 'visible') this.beat();
+  };
+
   /** Обрыв связи: сервер держит слот 45 секунд — пробуем вернуться. */
   private scheduleReconnect(): void {
     if (this.destroyed || this.gameOverShown) return;
@@ -743,17 +779,26 @@ export class OnlineGameScene {
     }
     this.reconnectAttempts += 1;
     this.refresh('Соединение потеряно, переподключение…');
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      if (this.destroyed || this.gameOverShown) return;
-      void this.net.reconnect();
-    }, RECONNECT_DELAY_MS);
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = setTimeout(
+      () => {
+        this.reconnectTimer = null;
+        if (this.destroyed || this.gameOverShown) return;
+        void this.net.reconnect().then((ok) => {
+          // Сервер недоступен (перезапуск, сон): пробуем снова, пока не исчерпаны попытки.
+          if (!ok && !this.destroyed && !this.gameOverShown) this.scheduleReconnect();
+        });
+      },
+      Math.min(RECONNECT_DELAY_MS * this.reconnectAttempts, 8000),
+    );
   }
 
   destroy(): void {
     this.destroyed = true;
     if (this.opponentTimer !== null) clearTimeout(this.opponentTimer);
     if (this.revealTimer !== null) clearTimeout(this.revealTimer);
+    if (this.heartbeat !== null) clearInterval(this.heartbeat);
+    document.removeEventListener('visibilitychange', this.onVisible);
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     if (this.shakeActive) {
       this.shakeActive = false;

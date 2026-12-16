@@ -262,9 +262,16 @@ export class BoardView extends Container {
     const newCell = highlight.newCell;
     if (newCell !== null) {
       const { x, y } = this.cellOrigin(newCell.row, newCell.col);
-      // Поставленная буква: сплошная оранжевая плита со светлой буквой — видно сразу.
-      o.roundRect(x - 3, y - 3, size + 6, size + 6, radius + 3).stroke({ width: 5, color: P.cellNew, alpha: 0.3 });
-      o.roundRect(x, y, size, size, radius).fill({ color: P.cellNew });
+      // Новая буква: оранжевая рамка и оранжевая буква — отличается от остальных.
+      // Выбранная в слово (как и любая) закрашивается сплошным оранжевым, повторный тап снимает.
+      const picked = highlight.path.some((c) => c.row === newCell.row && c.col === newCell.col);
+      if (picked) {
+        o.roundRect(x - 3, y - 3, size + 6, size + 6, radius + 3).stroke({ width: 5, color: P.cellNew, alpha: 0.3 });
+        o.roundRect(x, y, size, size, radius).fill({ color: P.cellNew });
+      } else {
+        o.roundRect(x, y, size, size, radius).fill({ color: P.cell });
+        o.roundRect(x + 1.5, y + 1.5, size - 3, size - 3, radius).stroke({ width: 3, color: P.cellNew });
+      }
     }
     // Путь: графитовая плита с светлой буквой (контраст ≥ 4.5 в обеих темах).
     const pathFill = themeKind() === 'dark' ? 0x6d747c : shade(P.gold, -0.12);
@@ -339,7 +346,7 @@ export class BoardView extends Container {
         if (view.text !== letter) view.text = letter;
         const visible = letter !== '';
         if (view.visible !== visible) view.visible = visible;
-        const fill = isNew ? 0xffffff : inPath.has(row * this.boardSize + col) ? P.cell : P.letterText;
+        const fill = isNew ? (inPath.has(row * this.boardSize + col) ? 0xffffff : P.accentDark) : inPath.has(row * this.boardSize + col) ? P.cell : P.letterText;
         if (this.lastFill.get(view) !== fill) {
           view.style.fill = fill;
           this.lastFill.set(view, fill);

@@ -255,6 +255,33 @@ describe('VKAdapter', () => {
   });
 });
 
+describe('YandexAdapter: баннер', () => {
+  it('showBanner/hideBanner вызывают sticky-баннер SDK, сбой не ломает игру', async () => {
+    const calls: string[] = [];
+    const sdk = {
+      adv: {
+        showBannerAdv: async () => {
+          calls.push('show');
+          return { stickyAdvIsShowing: true };
+        },
+        hideBannerAdv: async () => {
+          calls.push('hide');
+          throw new Error('сбой');
+        },
+      },
+    } as unknown as YandexSdk;
+    const adapter = new YandexAdapter(sdk);
+    await adapter.showBanner();
+    await expect(adapter.hideBanner()).resolves.toBeUndefined();
+    expect(calls).toEqual(['show', 'hide']);
+  });
+
+  it('без методов баннера в SDK — пустая операция', async () => {
+    const adapter = new YandexAdapter({} as unknown as YandexSdk);
+    await expect(adapter.showBanner()).resolves.toBeUndefined();
+  });
+});
+
 describe('YandexAdapter', () => {
   const makePlayer = (name: string, store: Record<string, string>): YandexPlayer => ({
     getName: () => name,

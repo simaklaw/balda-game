@@ -101,6 +101,10 @@ export interface PlatformAdapter {
   readonly social?: PlatformSocial;
   /** Межстраничная реклама между партиями; резолвится после закрытия. */
   showInterstitial(): Promise<void>;
+  /** Баннер (sticky) в меню и лобби; площадки без баннеров не реализуют. */
+  showBanner?(): Promise<void>;
+  /** Скрыть баннер на время партии, чтобы не перекрывать доску и не провоцировать случайные клики. */
+  hideBanner?(): Promise<void>;
   storage: PlatformStorage;
   /** Нативный лидерборд, если площадка его предоставляет. */
   readonly leaderboards?: PlatformLeaderboards;

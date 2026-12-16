@@ -50,4 +50,19 @@ describe('SelectionModel', () => {
     expect(model.canSubmit()).toBe(false);
     expect(model.toMove()).toBeNull();
   });
+
+  it('тап по последней выбранной клетке (в т.ч. новой букве) снимает её', () => {
+    const model = new SelectionModel(board, 4, false);
+    model.tapCell(1, 2);
+    model.chooseLetter('л');
+    model.extendPath(2, 0);
+    model.extendPath(2, 1);
+    model.extendPath(2, 2);
+    model.extendPath(1, 2);
+    expect(model.undoLastAt(2, 1)).toBe(false); // не последняя
+    expect(model.undoLastAt(1, 2)).toBe(true); // новая буква снята
+    expect(model.snapshot.path).toHaveLength(3);
+    expect(model.canSubmit()).toBe(false);
+    expect(model.extendPath(1, 2)).toBe(true); // и её можно выбрать снова
+  });
 });

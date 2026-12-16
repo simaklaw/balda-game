@@ -55,7 +55,9 @@ export type ClientMessage =
   | { type: 'react'; id: number }
   | { type: 'reconnect'; roomId: string; playerId: string; token: string }
   | { type: 'leave' }
-  | { type: 'profile'; name?: string };
+  | { type: 'profile'; name?: string }
+  /** Сверка состояния: сервер отвечает актуальным state (и так проверяется живость связи). */
+  | { type: 'ping' };
 
 export type ServerMessage =
   | {
@@ -100,6 +102,7 @@ const CLIENT_TYPES: ReadonlySet<string> = new Set([
   'reconnect',
   'leave',
   'profile',
+  'ping',
 ]);
 
 const AUTH_PROVIDERS: ReadonlySet<string> = new Set([
@@ -198,6 +201,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         : null;
     case 'leave':
       return { type: 'leave' };
+    case 'ping':
+      return { type: 'ping' };
     case 'profile':
       // name опционален: без имени — свой профиль (после auth).
       if (data.name === undefined) return { type: 'profile' };
