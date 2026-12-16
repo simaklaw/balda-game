@@ -28,7 +28,7 @@ export interface Rect {
   h: number;
 }
 
-export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'desktop';
+export type LayoutOrientation = 'portrait' | 'landscape-wide' | 'landscape-compact' | 'landscape-side' | 'desktop';
 
 export interface GameLayout {
   orientation: LayoutOrientation;
@@ -207,7 +207,7 @@ export function computeGameLayout(input: GameLayoutInput): GameLayout {
     innerW > innerH && innerH >= 340
       ? layoutLandscapeWide(input)
       : innerW > innerH
-        ? layoutLandscapeCompact(input)
+        ? pickLowLandscape(input)
         : layoutPortrait(input, keyboardHeight, controlCount);
   let words: Pick<GameLayout, 'wordsLeft' | 'wordsRight' | 'wordsBelow'> = {};
   if (base.orientation === 'landscape-wide') {
@@ -428,6 +428,72 @@ function layoutLandscapeWide(input: GameLayoutInput, boardShare = 0.46): BranchL
     keyboardFits,
     fits,
     unfitReason: fits ? null : (unfitReason ?? 'board-too-wide'),
+  };
+}
+
+/** Низкий альбом: стопка (поле над клавиатурой) или боковая раскладка — что даёт поле крупнее или хоть что-то помещает. */
+function pickLowLandscape(input: GameLayoutInput): BranchLayout {
+  const stacked = layoutLandscapeCompact(input);
+  const side = layoutLandscapeSide(input);
+  return side.fits && (!stacked.fits || side.cellSize > stacked.cellSize) ? side : stacked;
+}
+
+/**
+ * Низкий альбом (полоса браузера съедает высоту): поле слева на всю доступную высоту,
+ * справа колонка с подсказкой, клавиатурой и кнопками; карточки игроков сверху.
+ */
+function layoutLandscapeSide(input: GameLayoutInput): BranchLayout {
+  const { width, height, boardSize, insets, controlCount } = input;
+  const innerW = width - insets.left - insets.right;
+  const innerH = height - insets.top - insets.bottom;
+  const hudH = 42;
+  const availH = innerH - hudH - 2 * PAD;
+  const rawCell = Math.min(Math.floor(availH / boardSize), Math.floor((innerW * 0.5) / boardSize));
+  const boardFits = rawCell >= MIN_CELL_COMPACT;
+  const cellSize = boardFits ? Math.min(MAX_CELL, rawCell) : Math.max(1, rawCell);
+  const boardPx = cellSize * boardSize;
+  const boardX = insets.left + PAD;
+  const boardY = insets.top + hudH + PAD;
+  const colX = boardX + boardPx + 16;
+  const colW = Math.max(0, width - insets.right - PAD - colX);
+  const controlGap = 8;
+  const perButton = Math.floor((colW - controlGap * (controlCount - 1)) / controlCount);
+  const controlWidth = Math.min(118, Math.max(1, perButton));
+  const buttonsFit = perButton >= 40;
+  const controlY = boardY + boardPx - CONTROL_COMPACT;
+  const total = controlWidth * controlCount + controlGap * (controlCount - 1);
+  const controlX = colX + Math.max(0, Math.floor((colW - total) / 2));
+  const previewY = boardY;
+  const keyboardY = previewY + 26;
+  const keyboardMaxH = controlY - keyboardY - KEYBOARD_GAP;
+  const fitted = fitKeyboard(colW, keyboardMaxH);
+  const keyboard = fitted ?? keyboardMetricsFor(colW, SQUARE_ROWS);
+  const keyboardFits = fitted !== null && keyboard.rowWidth <= colW && keyboard.height <= keyboardMaxH;
+  const fits = boardFits && colW >= 200 && buttonsFit && keyboardFits;
+  return {
+    orientation: 'landscape-side',
+    cellSize,
+    boardX,
+    boardY,
+    hudY: insets.top,
+    timerX: width / 2,
+    timerY: insets.top + 4,
+    wordPreviewX: colX + colW / 2,
+    wordPreviewY: previewY,
+    previewFits: true,
+    controlX,
+    controlY,
+    controlWidth,
+    controlHeight: CONTROL_COMPACT,
+    controlGap,
+    keyboardX: colX,
+    keyboardY,
+    keyboardWidth: colW,
+    keyboardRows: keyboard.rows,
+    keyboard,
+    keyboardFits,
+    fits,
+    unfitReason: fits ? null : boardFits ? 'board-too-wide' : 'board-too-tall',
   };
 }
 
