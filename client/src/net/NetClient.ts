@@ -208,6 +208,12 @@ export class NetClient {
     return true;
   }
 
+  /** Забыть сохранённую партию (комната закрыта или не найдена). */
+  async forgetSession(): Promise<void> {
+    this.session = null;
+    await this.clearSession();
+  }
+
   close(): void {
     this.closedByUser = true;
     this.ws?.close();

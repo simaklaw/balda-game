@@ -351,12 +351,19 @@ export class OnlineGameScene {
   private stageMove = (e: { global: { x: number; y: number } }): void => {
     if (!this.dragActive || this.selection.snapshot.phase !== 'building') return;
     const cell = this.hitCell(e.global.x, e.global.y);
+    if (this.suppressCell !== null) {
+      if (cell !== null && cell.row === this.suppressCell.row && cell.col === this.suppressCell.col) return;
+      this.suppressCell = null;
+    }
     if (cell && this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
     this.refresh();
   };
 
+  private suppressCell: CellPos | null = null;
+
   private stageUp = (): void => {
     this.dragActive = false;
+    this.suppressCell = null;
   };
 
   private readonly btnReact: Button;
@@ -396,8 +403,13 @@ export class OnlineGameScene {
     if (DBG) (window as unknown as Record<string, unknown>).__pdCell = `g=${e.global.x.toFixed(0)},${e.global.y.toFixed(0)} -> ${cell === null ? 'null' : `${cell.row}:${cell.col}`}`;
     if (!cell) return;
     const phase = this.selection.snapshot.phase;
+    this.suppressCell = null;
     if (phase === 'building') {
-      if (this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
+      if (this.selection.undoLastAt(cell.row, cell.col)) {
+        // Тап по последней выбранной клетке снимает её; пока палец на ней, перетаскивание не вернёт выбор.
+        this.suppressCell = cell;
+        sound.play('tap');
+      } else if (this.selection.extendPath(cell.row, cell.col)) sound.play('select', this.selection.snapshot.path.length - 1);
     } else {
       if (this.selection.tapCell(cell.row, cell.col)) sound.play('tap');
       this.keyboard.visible = this.selection.snapshot.phase === 'choosingLetter';

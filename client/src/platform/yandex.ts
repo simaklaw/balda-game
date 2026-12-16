@@ -46,6 +46,9 @@ export interface YandexSdk {
         onError?: (error: unknown) => void;
       };
     }): void;
+    getBannerAdvStatus?(): Promise<{ stickyAdvIsShowing: boolean; reason?: string }>;
+    showBannerAdv?(): Promise<{ stickyAdvIsShowing: boolean; reason?: string }>;
+    hideBannerAdv?(): Promise<{ stickyAdvIsShowing: boolean }>;
   };
   getPlayer?: (options?: { scopes?: boolean }) => Promise<YandexPlayer>;
   getLeaderboards?: () => Promise<YandexLeaderboards>;
@@ -143,6 +146,27 @@ export class YandexAdapter implements PlatformAdapter {
       return { id, name, avatarUrl };
     } catch {
       return null;
+    }
+  }
+
+  /** Sticky-баннер (нужна опция «Использовать API для показа sticky-баннера» в консоли). */
+  async showBanner(): Promise<void> {
+    const adv = this.sdk.adv;
+    if (typeof adv?.showBannerAdv !== 'function') return;
+    try {
+      await adv.showBannerAdv();
+    } catch {
+      /* баннер не обязателен */
+    }
+  }
+
+  async hideBanner(): Promise<void> {
+    const adv = this.sdk.adv;
+    if (typeof adv?.hideBannerAdv !== 'function') return;
+    try {
+      await adv.hideBannerAdv();
+    } catch {
+      /* ничего страшного */
     }
   }
 

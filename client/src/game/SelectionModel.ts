@@ -112,6 +112,15 @@ export class SelectionModel {
     return true;
   }
 
+  /** Тап по последней выбранной клетке снимает её (повторное нажатие отменяет выделение). */
+  undoLastAt(row: number, col: number): boolean {
+    if (this.phase !== 'building') return false;
+    const last = this.path[this.path.length - 1];
+    if (last === undefined || last.row !== row || last.col !== col) return false;
+    this.path.pop();
+    return true;
+  }
+
   /** Слово по текущей цепочке (новая буква подставляется на своё место). */
   currentWord(): string {
     return this.path.map((c) => this.letterAt(c)).join('');
