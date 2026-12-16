@@ -60,7 +60,7 @@ describe('computeGameLayout — инварианты',
           }
 
           expect(layout.unfitReason).toBeNull();
-          const minCell = layout.orientation === 'landscape-compact' ? MIN_CELL_COMPACT : MIN_CELL;
+          const minCell = layout.orientation === 'landscape-compact' || layout.orientation === 'landscape-side' ? MIN_CELL_COMPACT : MIN_CELL;
           expect(layout.cellSize).toBeGreaterThanOrEqual(minCell);
           expect(layout.cellSize).toBeLessThanOrEqual(MAX_CELL);
 
@@ -102,6 +102,10 @@ describe('computeGameLayout — инварианты',
             expect(layout.keyboardX).toBeGreaterThanOrEqual(layout.boardX + boardPx);
             expect(kb.keyWidth).toBeGreaterThanOrEqual(MIN_KEY_W);
             expect(layout.keyboardY + kb.height).toBeLessThanOrEqual(layout.controlY);
+          } else if (layout.orientation === 'landscape-side') {
+            expect(layout.keyboardX).toBeGreaterThanOrEqual(layout.boardX + boardPx);
+            expect(layout.keyboardY + kb.height).toBeLessThanOrEqual(layout.controlY);
+            expect(layout.controlX).toBeGreaterThanOrEqual(layout.boardX + boardPx);
           } else {
             expect(layout.boardY + boardPx).toBeLessThanOrEqual(layout.keyboardY);
             expect(layout.keyboardRows).toHaveLength(2);
@@ -224,8 +228,9 @@ describe('computeGameLayout — контрольные значения',
       width: 568, height: 320, boardSize: 5, insets: NO_INSETS,
       keyboardHeight: keyboardMetricsFor(568).height, controlCount: 4,
     });
-    expect(c.orientation).toBe('landscape-compact');
-    expect(c.cellSize).toBe(27);
+    // Боковая раскладка даёт поле крупнее стопки (27).
+    expect(c.orientation).toBe('landscape-side');
+    expect(c.cellSize).toBeGreaterThan(27);
 
     const w = computeGameLayout({
       width: 1024, height: 768, boardSize: 5, insets: NO_INSETS,
@@ -372,5 +377,24 @@ describe('раскладки клавиатуры', () => {
       expect(m.keyWidth).toBe(kw);
       expect(m.keyHeight).toBe(kh);
     }
+  });
+});
+
+describe('низкий альбом с полосой браузера', () => {
+  it('телефон ~755x298: поле 5x5 помещается (раньше — «Поле не помещается»)', () => {
+    const l = computeGameLayout({
+      width: 755, height: 298, boardSize: 5, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(755).height, controlCount: 4,
+    });
+    expect(l.fits).toBe(true);
+    expect(l.orientation).toBe('landscape-side');
+    expect(l.cellSize).toBeGreaterThanOrEqual(40);
+  });
+  it('7x7 на 640x300 помещается или честно сообщает причину', () => {
+    const l = computeGameLayout({
+      width: 640, height: 300, boardSize: 7, insets: NO_INSETS,
+      keyboardHeight: keyboardMetricsFor(640).height, controlCount: 4,
+    });
+    expect(l.fits || l.unfitReason !== null).toBe(true);
   });
 });
