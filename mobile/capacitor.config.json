@@ -1,0 +1,12 @@
+{
+  "appId": "ru.simaklaw.balda",
+  "appName": "Балда",
+  "webDir": "../client/dist/apk",
+  "backgroundColor": "#08060c",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

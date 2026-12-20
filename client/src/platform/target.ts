@@ -3,6 +3,13 @@ import type { PlatformId } from './types';
 /** Явная цель сборки: задаётся режимом Vite (`vite build --mode yandex`). */
 declare const __BALDA_PLATFORM__: string | undefined;
 
+declare const __BALDA_APK__: boolean | undefined;
+
+/** Сборка для Android-приложения (Capacitor): страница живёт на https://localhost, сервер — внешний. */
+export function isApkBuild(): boolean {
+  return typeof __BALDA_APK__ !== 'undefined' && __BALDA_APK__;
+}
+
 const TARGETS: readonly PlatformId[] = ['web', 'yandex', 'vk', 'telegram', 'ok'];
 
 /** Приводит произвольную строку к известной цели; незнакомое — 'web'. */

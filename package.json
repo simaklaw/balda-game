@@ -21,6 +21,7 @@
     "build:vk": "npm run dict:definitions:build && npm run build:vk --workspace client",
     "build:telegram": "npm run dict:definitions:build && npm run build:telegram --workspace client",
     "build:ok": "npm run dict:definitions:build && npm run build:ok --workspace client",
+    "build:apk": "npm run dict:definitions:build && npm run build:apk --workspace client",
     "start:server": "npm run start --workspace server",
     "smoke": "node scripts/smoke.mjs",
     "dict:build": "python3 -I tools/dict/build.py",

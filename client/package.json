@@ -11,6 +11,7 @@
     "build:vk": "tsc --noEmit && vite build --mode vk",
     "build:telegram": "tsc --noEmit && vite build --mode telegram",
     "build:ok": "tsc --noEmit && vite build --mode ok",
+    "build:apk": "tsc --noEmit && vite build --mode apk",
     "preview": "vite preview"
   },
   "dependencies": {
