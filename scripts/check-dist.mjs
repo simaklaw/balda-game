@@ -20,6 +20,11 @@ if (bad.length) {
   console.error('Абсолютные пути в dist:', bad);
   process.exit(1);
 }
+// Скрипт Telegram SDK блокирует старт; площадкам Яндекс/VK/OK он не нужен (и сторонние скрипты не любят модераторы).
+if (['yandex', 'vk', 'ok'].includes(EXPECTED_TARGET ?? '') && html.includes('telegram.org')) {
+  console.error('В index.html сборки ' + EXPECTED_TARGET + ' остался скрипт telegram.org');
+  process.exit(1);
+}
 if (!existsSync(DIST + '/dict/words.txt')) {
   console.error('Словарь не скопирован в dist');
   process.exit(1);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SOUND_PREFS, noteFreq, parseSoundPrefs } from './Sound';
+import { DEFAULT_SOUND_PREFS, noteFreq, parseSoundPrefs, sound } from './Sound';
 
 describe('Sound: чистые функции', () => {
   it('noteFreq: A4=440, октава вверх = ×2', () => {
@@ -18,5 +18,12 @@ describe('Sound: чистые функции', () => {
     expect(parseSoundPrefs(null)).toEqual(DEFAULT_SOUND_PREFS);
     expect(parseSoundPrefs('не json')).toEqual(DEFAULT_SOUND_PREFS);
     expect(parseSoundPrefs('{"enabled":"да","volume":"много"}')).toEqual(DEFAULT_SOUND_PREFS);
+  });
+
+  it('pause/resume: без аудиоконтекста (SSR, старый браузер) не бросают', () => {
+    expect(() => {
+      sound.pause();
+      sound.resume();
+    }).not.toThrow();
   });
 });
