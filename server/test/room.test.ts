@@ -333,4 +333,18 @@ describe('Matchmaker', () => {
     expect(finished).toBe(1);
     mm.dispose();
   });
+
+  it('комната без соперника закрывается по TTL, заполненная — нет', () => {
+    const mm = new Matchmaker(dawg, { turnMs: 0, reconnectMs: 0, waitingRoomTtlMs: 1000 });
+    const lonelyConn = new FakeConn();
+    const lonely = mm.createRoom(lonelyConn, 'Один');
+    const pair = mm.createRoom(new FakeConn(), 'Хост');
+    mm.joinRoom(pair.room.id, new FakeConn(), 'Гость');
+    expect(mm.sweepWaitingRooms(Date.now() + 500)).toBe(0);
+    expect(mm.sweepWaitingRooms(Date.now() + 5000)).toBe(1);
+    expect(mm.getRoom(lonely.room.id)).toBeUndefined();
+    expect(mm.getRoom(pair.room.id)).toBeDefined();
+    expect(lonelyConn.messages.some((m) => m.type === 'error')).toBe(true);
+    mm.dispose();
+  });
 });

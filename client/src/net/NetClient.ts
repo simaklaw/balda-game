@@ -1,6 +1,9 @@
 import { parseServerMessage } from './protocol';
 import type { AuthProvider, ClientMessage, ServerMessage } from './protocol';
 
+/** Сколько ждать подключения к серверу, мс. */
+const CONNECT_TIMEOUT_MS = 8000;
+
 /** Хранилище сессии (PlatformStorage адаптера платформы). */
 export interface SessionStore {
   get(key: string): Promise<string | null>;
@@ -54,7 +57,15 @@ export class NetClient {
     this.handlers = { ...this.handlers, ...next };
   }
 
-  connect(): Promise<void> {
+  /** Прервать подключение, которое ещё не завершилось (его промис иначе висел бы вечно). */
+  private abortPending: (() => void) | null = null;
+
+  /**
+   * Подключиться. Не ждёт дольше timeoutMs: сервер на бесплатном хостинге просыпается долго,
+   * а зависший TCP не должен блокировать повторные попытки.
+   */
+  connect(timeoutMs: number = CONNECT_TIMEOUT_MS): Promise<void> {
+    this.abortPending?.();
     return new Promise((resolve, reject) => {
       let ws: WebSocket;
       try {
@@ -78,24 +89,33 @@ export class NetClient {
       }
       this.ws = ws;
       let settled = false;
-      ws.onopen = () => {
-        if (!settled) {
-          settled = true;
-          resolve();
-        }
+      const finish = (error: Error | null): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this.abortPending === abort) this.abortPending = null;
+        if (error === null) resolve();
+        else reject(error);
       };
-      ws.onerror = () => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('Сервер недоступен'));
+      const abort = (): void => finish(new Error('Подключение отменено'));
+      this.abortPending = abort;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        // Отцепляем обработчики: поздний onclose не должен запускать лишний reconnect.
+        ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
+        try {
+          ws.close();
+        } catch {
+          /* уже закрыто */
         }
-      };
+        if (this.ws === ws) this.ws = null;
+        finish(new Error('Сервер не отвечает'));
+      }, timeoutMs);
+      ws.onopen = () => finish(null);
+      ws.onerror = () => finish(new Error('Сервер недоступен'));
       ws.onclose = () => {
         this.ws = null;
-        if (!settled) {
-          settled = true;
-          reject(new Error('Соединение закрыто'));
-        }
+        finish(new Error('Соединение закрыто'));
         if (!this.closedByUser) this.handlers.onClose?.();
       };
       ws.onmessage = (ev: MessageEvent) => {

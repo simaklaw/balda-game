@@ -9,6 +9,9 @@ const ID_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const ID_LENGTH = 5;
 /** Сколько времени после завершения партии комната остаётся в памяти. */
 const FINISHED_ROOM_TTL_MS = 60_000;
+/** Сколько комната без соперника может ждать: иначе её держит живой сокет сколько угодно (ping/pong). */
+const DEFAULT_WAITING_ROOM_TTL_MS = 5 * 60_000;
+const SWEEP_INTERVAL_MS = 30_000;
 /** Стартовый рейтинг, если игрок ещё неизвестен. */
 const START_RATING = 1000;
 
@@ -27,6 +30,8 @@ export interface MatchmakerOptions {
    * Не задан — лимита нет (в тестах); index.ts передаёт env MAX_ROOMS.
    */
   maxRooms?: number;
+  /** Сколько мс комната без соперника ждёт до закрытия (по умолчанию 5 минут; 0 — не закрывать). */
+  waitingRoomTtlMs?: number;
   /** Партия началась (комната заполнилась) — для метрик. */
   onStarted?: (room: Room) => void;
   /** Партия завершилась (после внутренних дел: рейтинги, TTL) — для метрик. */
@@ -49,10 +54,33 @@ export class Matchmaker {
   private rooms = new Map<string, Room>();
   private waiting: Room | null = null;
   private ratings = new Map<string, number>();
+  private createdAt = new WeakMap<Room, number>();
+  private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(dawg: Dawg, options: MatchmakerOptions = {}) {
     this.dawg = dawg;
     this.options = options;
+    if ((options.waitingRoomTtlMs ?? DEFAULT_WAITING_ROOM_TTL_MS) > 0) {
+      this.sweepTimer = setInterval(() => this.sweepWaitingRooms(), SWEEP_INTERVAL_MS);
+      this.sweepTimer.unref();
+    }
+  }
+
+  /** Закрыть комнаты, где соперник так и не появился за TTL (иначе их можно копить и забить лимит комнат). */
+  sweepWaitingRooms(now: number = Date.now()): number {
+    const ttl = this.options.waitingRoomTtlMs ?? DEFAULT_WAITING_ROOM_TTL_MS;
+    if (ttl <= 0) return 0;
+    let closed = 0;
+    for (const room of this.rooms.values()) {
+      if (room.isFull || room.isFinished) continue;
+      const born = this.createdAt.get(room);
+      if (born === undefined || now - born < ttl) continue;
+      room.expireWaiting('Соперник не найден, комната закрыта. Начните поиск заново.');
+      this.rooms.delete(room.id);
+      if (this.waiting?.id === room.id) this.waiting = null;
+      closed += 1;
+    }
+    return closed;
   }
 
   /** Быстрый матч: садит в ожидающую комнату или создаёт новую. */
@@ -111,6 +139,8 @@ export class Matchmaker {
 
   /** Остановить все таймеры всех комнат (для тестов и graceful shutdown). */
   dispose(): void {
+    if (this.sweepTimer !== null) clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
     for (const room of this.rooms.values()) room.dispose();
     this.rooms.clear();
     this.waiting = null;
@@ -161,6 +191,7 @@ export class Matchmaker {
     };
     const room = new Room(options);
     this.rooms.set(id, room);
+    this.createdAt.set(room, Date.now());
     return room;
   }
 

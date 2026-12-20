@@ -325,6 +325,12 @@ export class Room {
     };
   }
 
+  /** Закрыть комнату, в которой так и не появился соперник: предупредить ожидающего и остановить таймеры. */
+  expireWaiting(message: string): void {
+    for (const slot of this.slots) slot?.conn?.send({ type: 'error', message });
+    this.dispose();
+  }
+
   /** Остановить все таймеры (при удалении комнаты). */
   dispose(): void {
     this.clearTurnTimer();
