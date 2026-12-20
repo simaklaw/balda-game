@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Балда</string>
+    <string name="title_activity_main">Балда</string>
+    <string name="package_name">ru.simaklaw.balda</string>
+    <string name="custom_url_scheme">ru.simaklaw.balda</string>
+</resources>

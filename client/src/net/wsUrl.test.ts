@@ -17,6 +17,11 @@ describe('resolveWsUrl', () => {
     expect(resolveWsUrl('https:', 'simaklaw.github.io', null)).toBe(PRODUCTION_WS_URL);
   });
 
+  it('в APK (страница на localhost) — рабочий сервер, override всё равно главнее', () => {
+    expect(resolveWsUrl('https:', 'localhost', null, true)).toBe(PRODUCTION_WS_URL);
+    expect(resolveWsUrl('https:', 'localhost', 'wss://x.test/ws', true)).toBe('wss://x.test/ws');
+  });
+
   it('явный override побеждает', () => {
     expect(resolveWsUrl('https:', 'games.example', 'ws://10.0.0.1:3001/ws')).toBe(
       'ws://10.0.0.1:3001/ws',

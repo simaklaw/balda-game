@@ -13,6 +13,7 @@ import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
 import { installAudioUnlock, sound } from './audio/Sound';
 import { NetClient } from './net/NetClient';
 import { detectWsOverride, resolveWsUrl } from './net/wsUrl';
+import { isApkBuild } from './platform/target';
 import { LobbyScene } from './ui/LobbyScene';
 import { MenuScene } from './ui/MenuScene';
 import { OnlineGameScene } from './ui/OnlineGameScene';
@@ -289,7 +290,7 @@ async function bootstrap(): Promise<void> {
       resolveState = resolve;
     });
     const net = new NetClient(
-      resolveWsUrl(window.location.protocol, window.location.host, detectWsOverride()),
+      resolveWsUrl(window.location.protocol, window.location.host, detectWsOverride(), isApkBuild()),
       {
         onMessage: (msg) => {
           if (msg.type === 'state') resolveState(msg.state);

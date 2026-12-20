@@ -61,7 +61,7 @@
 - **game/SelectionModel.ts** (184 стр.) экспорт: SelectionPhase, SelectionSnapshot, BoardReader, SelectionModel
 - **game/TimerModel.ts** (112 стр.) экспорт: TimeControlKind, TimeControlConfig, TIME_PRESETS, TimerModel
 - **game/leaderboard.ts** (99 стр.) экспорт: LeaderboardEntry, LEADERBOARD_MAX, LEADERBOARD_KEY, sortEntries, parseLeaderboard, addResult, serializeLeaderboard, formatEntry · импорт: client:game/TimerModel
-- **main.ts** (424 стр.) экспорт: — · импорт: client:audio/Sound, client:dict/dictionary, client:net/GameNet, client:net/NetClient, client:net/protocol, client:net/wsUrl, client:perf, client:platform, client:platform/social, client:shotRoom, client:shots, client:theme, client:ui/FriendDialog, client:ui/LobbyScene, client:ui/MenuScene, client:ui/OnlineGameScene, client:ui/redrawGate
+- **main.ts** (425 стр.) экспорт: — · импорт: client:audio/Sound, client:dict/dictionary, client:net/GameNet, client:net/NetClient, client:net/protocol, client:net/wsUrl, client:perf, client:platform, client:platform/social, client:platform/target, client:shotRoom, client:shots, client:theme, client:ui/FriendDialog, client:ui/LobbyScene, client:ui/MenuScene, client:ui/OnlineGameScene, client:ui/redrawGate
 - **net/GameNet.ts** (18 стр.) экспорт: GameNetHandlers, GameNet · импорт: client:net/protocol
 - **net/NetClient.ts** (337 стр.) экспорт: SessionStore, StoredSession, SESSION_KEY, ACCOUNT_KEY, AccountCredentials, NetClientOptions, NetClient · импорт: client:net/protocol
 - **net/authFlow.ts** (29 стр.) экспорт: AuthAttempt, AuthOutcome · импорт: client:platform/types
@@ -72,12 +72,12 @@
 - **net/p2p/room.ts** (183 стр.) экспорт: ROOM_CODE_LENGTH, RELAY_BASE, makeRoomCode, normalizeRoomCode, formatRoomCode, topicFor, RelayMsg, RelayEvent, …
 - **net/p2p/types.ts** (3 стр.) экспорт: — · импорт: client:net/GameNet, client:net/protocol
 - **net/protocol.ts** (217 стр.) экспорт: RoomState, PlayerProfile, AuthProvider, ClientMessage, ServerMessage, parseServerMessage
-- **net/wsUrl.test.ts** (80 стр.) экспорт: — · импорт: client:net/protocol, client:net/wsUrl
-- **net/wsUrl.ts** (36 стр.) экспорт: PRODUCTION_WS_URL, resolveWsUrl, detectWsOverride
+- **net/wsUrl.test.ts** (85 стр.) экспорт: — · импорт: client:net/protocol, client:net/wsUrl
+- **net/wsUrl.ts** (38 стр.) экспорт: PRODUCTION_WS_URL, resolveWsUrl, detectWsOverride
 - **perf.ts** (193 стр.) экспорт: PerformanceConfig, DeviceInfo, getDeviceInfo, getPerformanceConfig, isLandscape, isLowEndDevice, shouldReduceMotion, invalidateDeviceInfo, …
 - **platform/index.ts** (98 стр.) экспорт: AD_MIN_INTERVAL_MS, detectPlatform, shouldShowInterstitial · импорт: client:platform/social, client:platform/target, client:platform/telegram, client:platform/types, client:platform/vk, client:platform/web, client:platform/yandex
 - **platform/social.ts** (61 стр.) экспорт: parseLaunchRoom, buildInviteLink
-- **platform/target.ts** (26 стр.) экспорт: parseTarget, buildTarget, resolvePlatform · импорт: client:platform/types
+- **platform/target.ts** (33 стр.) экспорт: isApkBuild, parseTarget, buildTarget, resolvePlatform · импорт: client:platform/types
 - **platform/telegram.ts** (184 стр.) экспорт: TG_STORAGE_TIMEOUT_MS, TelegramWebAppLike, getTelegramWebApp, TelegramAdapter · импорт: client:platform/types
 - **platform/types.ts** (112 стр.) экспорт: PlatformId, PlatformStorage, LeaderboardRow, PlatformLeaderboards, AuthProof, PlatformProfile, PlatformSocial, PlatformCapabilities, …
 - **platform/vk.ts** (215 стр.) экспорт: VkBridgeApi, AD_GUARD_MS, VKAdapter · импорт: client:platform/social, client:platform/types
@@ -92,7 +92,7 @@
 - **ui/FriendDialog.ts** (220 стр.) экспорт: FriendDialogOptions, FriendDialog, openFriendDialog · импорт: client:net/GameNet, client:net/p2p/fast, client:net/p2p/link, client:net/protocol, client:theme
 - **ui/HudView.ts** (201 стр.) экспорт: HudLabels, HudView · импорт: client:theme, client:ui/TabularNumber
 - **ui/KeyboardView.ts** (83 стр.) экспорт: KeyboardView · импорт: client:theme, client:ui/Button, client:ui/layout
-- **ui/LobbyScene.ts** (557 стр.) экспорт: LobbySceneCallbacks, LobbyExtras, LobbyScene · импорт: client:net/NetClient, client:net/authFlow, client:net/protocol, client:net/wsUrl, client:platform/types, client:theme, client:ui/Button, client:ui/KeyboardView, client:ui/safeArea
+- **ui/LobbyScene.ts** (558 стр.) экспорт: LobbySceneCallbacks, LobbyExtras, LobbyScene · импорт: client:net/NetClient, client:net/authFlow, client:net/protocol, client:net/wsUrl, client:platform/target, client:platform/types, client:theme, client:ui/Button, client:ui/KeyboardView, client:ui/safeArea
 - **ui/MenuScene.ts** (273 стр.) экспорт: MenuSceneCallbacks, MenuScene · импорт: client:audio/Sound, client:theme, client:ui/Button, client:ui/safeArea
 - **ui/OnlineGameScene.ts** (827 стр.) экспорт: OnlineGameSceneCallbacks, OnlineGameScene · импорт: client:a11y, client:audio/Sound, client:game/SelectionModel, client:net/GameNet, client:net/protocol, client:perf, client:shotRoom, client:shots, client:theme, client:ui/BoardView, client:ui/Button, client:ui/DefinitionOverlay, client:ui/HudView, client:ui/KeyboardView, client:ui/ReactionBubble, client:ui/ReactionPanel, client:ui/ResultCard, client:ui/UnfitNotice, client:ui/WordsColumn, client:ui/bestWord, client:ui/gameOverText, client:ui/layout, client:ui/safeArea
 - **ui/ReactionBubble.ts** (48 стр.) экспорт: ReactionBubble · импорт: client:theme

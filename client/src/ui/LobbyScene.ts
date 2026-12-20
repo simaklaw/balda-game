@@ -2,6 +2,7 @@ import { Application, Container, Graphics, Text } from 'pixi.js';
 import { NetClient } from '../net/NetClient';
 import type { SessionStore } from '../net/NetClient';
 import { detectWsOverride, resolveWsUrl } from '../net/wsUrl';
+import { isApkBuild } from '../platform/target';
 import { authWithFallback } from '../net/authFlow';
 import type { PlayerProfile, RoomState, ServerMessage } from '../net/protocol';
 import type { AuthProof, PlatformId, PlatformSocial } from '../platform/types';
@@ -245,7 +246,7 @@ export class LobbyScene {
   private async ensureConnected(): Promise<NetClient | null> {
     if (this.net !== null && this.net.connected) return this.net;
     this.setStatus('Подключение…');
-    const url = resolveWsUrl(window.location.protocol, window.location.host, detectWsOverride());
+    const url = resolveWsUrl(window.location.protocol, window.location.host, detectWsOverride(), isApkBuild());
     const net = new NetClient(
       url,
       { onMessage: (msg) => this.onMessage(msg), onClose: () => this.onNetClose() },

@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 
 /** Площадочные режимы сборки: `vite build --mode <цель>`. Остальное (production) — обычная сборка. */
-const TARGETS = ['web', 'yandex', 'vk', 'telegram', 'ok'] as const;
+const TARGETS = ['web', 'yandex', 'vk', 'telegram', 'ok', 'apk'] as const;
 type Target = (typeof TARGETS)[number];
 
 /** Кладёт в сборку build-info.json с целью: check-dist сверяет метку с каталогом. */
@@ -22,6 +22,7 @@ function buildInfo(target: Target, outDir: string): Plugin {
 /** Скрипт Telegram SDK блокирует старт и не нужен площадкам, где игра запускается не в Telegram. */
 function stripTelegramSdk(target: Target): Plugin {
   const needsSdk = target === 'telegram' || target === 'web';
+  // apk: внутри приложения Telegram SDK не нужен, как и на площадках.
   return {
     name: 'balda-strip-telegram-sdk',
     transformIndexHtml(html) {
@@ -43,7 +44,9 @@ export default defineConfig(({ mode }) => {
     base: './',
     define: {
       // Цель сборки только для явных площадочных режимов; в обычной сборке — web с детектором.
-      __BALDA_PLATFORM__: JSON.stringify(explicit ? target : 'web'),
+      // APK — это web-платформа внутри Capacitor WebView: отдельного адаптера нет, свой только адрес сервера.
+      __BALDA_PLATFORM__: JSON.stringify(explicit && target !== 'apk' ? target : 'web'),
+      __BALDA_APK__: JSON.stringify(target === 'apk'),
     },
     resolve: {
       alias: {

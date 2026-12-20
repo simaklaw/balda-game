@@ -10,9 +10,11 @@ function isLocalHost(host: string): boolean {
   return name === 'localhost' || name === '127.0.0.1' || /^(192\.168|10)\./.test(name) || name.endsWith('.local');
 }
 
-export function resolveWsUrl(protocol: string, host: string, override: string | null): string {
+export function resolveWsUrl(protocol: string, host: string, override: string | null, apk = false): string {
   const clean = override?.trim() ?? '';
   if (clean !== '') return clean;
+  // В APK страница открыта с https://localhost, там сервера нет — всегда рабочий сервер.
+  if (apk) return PRODUCTION_WS_URL;
   // Сервер раздаёт и клиента (локальная разработка, Docker) — тот же хост; иначе — рабочий сервер.
   if (!isLocalHost(host) && !host.endsWith('onrender.com')) return PRODUCTION_WS_URL;
   const secure = protocol === 'https:' || protocol === 'wss:';
