@@ -99,6 +99,7 @@ if (upstashUrl && upstashToken) {
 const authenticator = new Authenticator(accountStore, {
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN,
   vkAppSecret: process.env.VK_APP_SECRET,
+  vkAppId: process.env.VK_APP_ID,
   okAppSecret: process.env.OK_APP_SECRET,
 });
 

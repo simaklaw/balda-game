@@ -24,6 +24,8 @@ export interface AuthResult {
 export interface AuthEnv {
   telegramBotToken?: string;
   vkAppSecret?: string;
+  /** Если задан, принимаются только запуски с этим vk_app_id (защита от подписи другого приложения с тем же секретом). */
+  vkAppId?: string;
   okAppSecret?: string;
 }
 
@@ -158,7 +160,7 @@ export class Authenticator {
     if (typeof proof !== 'string' || proof.length === 0 || proof.length > 4096) {
       return { ok: false, error: 'Нет данных VK' };
     }
-    const verified = verifyVkLaunchParams(proof, appSecret);
+    const verified = verifyVkLaunchParams(proof, appSecret, Date.now(), this.env.vkAppId);
     if (!verified.ok) {
       return { ok: false, error: verified.error };
     }
@@ -380,6 +382,7 @@ export function verifyVkLaunchParams(
   query: string,
   appSecret: string,
   nowMs: number = Date.now(),
+  expectedAppId?: string,
 ): { ok: true; userId: string } | { ok: false; error: string } {
   let params: URLSearchParams;
   try {
@@ -431,6 +434,10 @@ export function verifyVkLaunchParams(
   }
   if (nowMs - ts * 1000 > AUTH_MAX_AGE_MS) {
     return { ok: false, error: 'vk_ts устарел' };
+  }
+
+  if (expectedAppId !== undefined && expectedAppId.length > 0 && params.get('vk_app_id') !== expectedAppId) {
+    return { ok: false, error: 'Запуск из другого приложения VK' };
   }
 
   const userId = params.get('vk_user_id');

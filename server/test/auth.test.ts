@@ -229,6 +229,13 @@ describe('verifyVkLaunchParams', () => {
     if (!r.ok) expect(r.error).toMatch(/устарел/);
   });
 
+  it('при заданном VK_APP_ID принимает только свой vk_app_id', () => {
+    expect(verifyVkLaunchParams(query, secret, Date.now(), '6736218').ok).toBe(true);
+    const r = verifyVkLaunchParams(query, secret, Date.now(), '111');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/другого приложения/);
+  });
+
   it('отклоняет параметры без vk_ts', () => {
     const noTs = buildVkLaunchParams(secret, { vk_user_id: '494075', vk_app_id: '6736218' });
     const r = verifyVkLaunchParams(noTs, secret);
