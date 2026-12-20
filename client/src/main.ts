@@ -10,7 +10,7 @@ import { parseLaunchRoom } from './platform/social';
 import { setTheme } from './theme';
 import { palette, themeKind, pageBackground } from './theme';
 import { getPerformanceConfig, invalidateDeviceInfo } from './perf';
-import { installAudioUnlock } from './audio/Sound';
+import { installAudioUnlock, sound } from './audio/Sound';
 import { NetClient } from './net/NetClient';
 import { detectWsOverride, resolveWsUrl } from './net/wsUrl';
 import { LobbyScene } from './ui/LobbyScene';
@@ -171,7 +171,8 @@ async function bootstrap(): Promise<void> {
       loaded = retry;
       dawg = retry.dawg;
       removeDictBanner();
-      showMenu();
+      // Не выбрасываем игрока из лобби или партии: меню обновляем только если он в меню.
+      if (scene instanceof MenuScene) showMenu();
     } else {
       const text = document.getElementById('dict-banner-text');
       if (text !== null) text.textContent = 'Полный словарь недоступен. Проверьте сеть и повторите.';
@@ -216,10 +217,14 @@ async function bootstrap(): Promise<void> {
     const now = Date.now();
     if (!shouldShowInterstitial(lastAdAt, now)) return;
     lastAdAt = now;
+    // Во время рекламы игра молчит (требование Яндекс Игр).
+    sound.pause();
     try {
       await adapter.showInterstitial();
     } catch {
       /* сбой рекламы не должен ломать игру */
+    } finally {
+      sound.resume();
     }
   };
   // Баннер только в меню и лобби; на время партии скрываем (не перекрываем поле).
@@ -296,7 +301,12 @@ async function bootstrap(): Promise<void> {
     );
     const timer = setTimeout(() => resolveState(null), 8000);
     try {
-      if (!(await net.reconnect())) {
+      // Сервер на бесплатном хостинге просыпается долго: не ждём подключения дольше 8 секунд.
+      const connected = await Promise.race([
+        net.reconnect(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 8000)),
+      ]);
+      if (!connected) {
         clearTimeout(timer);
         net.close();
         return false;
@@ -392,4 +402,22 @@ async function bootstrap(): Promise<void> {
   await adapter.ready();
 }
 
-void bootstrap();
+/** Сбой запуска (нет WebGL, ошибка шрифтов и т. п.): объясняем и даём повторить, а не вешаем спиннер. */
+function showBootError(): void {
+  const text = document.getElementById('boot-text');
+  const boot = document.getElementById('boot');
+  if (text === null || boot === null) return;
+  boot.querySelector('.boot-spinner')?.remove();
+  text.textContent = 'Не удалось запустить игру. Проверьте соединение и обновите страницу.';
+  if (boot.querySelector('button') === null) {
+    const retry = document.createElement('button');
+    retry.textContent = 'Повторить';
+    retry.addEventListener('click', () => window.location.reload());
+    boot.appendChild(retry);
+  }
+}
+
+bootstrap().catch((err: unknown) => {
+  console.error('[balda] запуск не удался:', err);
+  showBootError();
+});

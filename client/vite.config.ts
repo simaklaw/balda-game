@@ -19,6 +19,18 @@ function buildInfo(target: Target, outDir: string): Plugin {
   };
 }
 
+/** Скрипт Telegram SDK блокирует старт и не нужен площадкам, где игра запускается не в Telegram. */
+function stripTelegramSdk(target: Target): Plugin {
+  const needsSdk = target === 'telegram' || target === 'web';
+  return {
+    name: 'balda-strip-telegram-sdk',
+    transformIndexHtml(html) {
+      if (needsSdk) return html;
+      return html.replace(/\s*<!--[^>]*Telegram[^>]*-->\s*<script[^>]*telegram-web-app\.js[^>]*><\/script>/, '');
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const explicit = (TARGETS as readonly string[]).includes(mode);
   const target: Target = explicit ? (mode as Target) : 'web';
@@ -38,7 +50,7 @@ export default defineConfig(({ mode }) => {
         '@balda/shared': fileURLToPath(new URL('../shared/src/index.ts', import.meta.url)),
       },
     },
-    plugins: [buildInfo(target, resolve(outDir))],
+    plugins: [buildInfo(target, resolve(outDir)), stripTelegramSdk(target)],
     build: {
       outDir,
       emptyOutDir: true,

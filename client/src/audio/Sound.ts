@@ -131,10 +131,26 @@ class SoundEngine {
         pre.connect(this.reverb);
         this.reverb.connect(wet).connect(this.master);
       }
-      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      if (!this.paused && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     } catch {
       this.ctx = null;
     }
+  }
+
+  /** Звук на паузе (вкладка скрыта, идёт реклама): неразблокированный жестом контекст не возобновляется. */
+  private paused = false;
+
+  /** Приостановить звук: требование Яндекс Игр — игра молчит в фоне и во время рекламы. */
+  pause(): void {
+    this.paused = true;
+    const ctx = this.ctx;
+    if (ctx !== null && ctx.state === 'running') void ctx.suspend().catch(() => undefined);
+  }
+
+  /** Вернуть звук после pause(). */
+  resume(): void {
+    this.paused = false;
+    this.unlock();
   }
 
   /** Импульс «зала»: шум, затухающий экспоненциально, верх гаснет быстрее низа (как в настоящей комнате). */
@@ -378,6 +394,7 @@ export function installAudioUnlock(target: Window = window): void {
     target.addEventListener(type, handler, { passive: true });
   }
   target.document?.addEventListener('visibilitychange', () => {
-    if (!target.document.hidden) sound.unlock();
+    if (target.document.hidden) sound.pause();
+    else sound.resume();
   });
 }
