@@ -29,7 +29,7 @@ describe('NetClient.connect', () => {
   it('не висит вечно: по таймауту отклоняет промис и закрывает сокет', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('WebSocket', FakeSocket);
-    const client = new NetClient('wss://example.test', {}, undefined);
+    const client = new NetClient('wss://example.test', { onMessage: () => {} }, undefined);
     const result = client.connect(5000);
     const assertion = expect(result).rejects.toThrow(/не отвечает/);
     await vi.advanceTimersByTimeAsync(5001);
@@ -40,7 +40,7 @@ describe('NetClient.connect', () => {
 
   it('новое подключение отменяет предыдущее, а не оставляет его промис висеть', async () => {
     vi.stubGlobal('WebSocket', FakeSocket);
-    const client = new NetClient('wss://example.test', {}, undefined);
+    const client = new NetClient('wss://example.test', { onMessage: () => {} }, undefined);
     const first = client.connect(60_000);
     const firstAssertion = expect(first).rejects.toThrow(/отменено/);
     const second = client.connect(60_000);
