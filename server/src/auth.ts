@@ -24,6 +24,8 @@ export interface AuthResult {
 export interface AuthEnv {
   telegramBotToken?: string;
   vkAppSecret?: string;
+  /** Если задан, принимаются только запуски с этим vk_app_id (защита от подписи другого приложения с тем же секретом). */
+  vkAppId?: string;
   okAppSecret?: string;
 }
 
@@ -158,7 +160,7 @@ export class Authenticator {
     if (typeof proof !== 'string' || proof.length === 0 || proof.length > 4096) {
       return { ok: false, error: 'Нет данных VK' };
     }
-    const verified = verifyVkLaunchParams(proof, appSecret);
+    const verified = verifyVkLaunchParams(proof, appSecret, Date.now(), this.env.vkAppId);
     if (!verified.ok) {
       return { ok: false, error: verified.error };
     }
@@ -281,6 +283,9 @@ export class Authenticator {
   }
 }
 
+/** Сколько действует доказательство входа от площадки (initData / параметры запуска). */
+const AUTH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export interface TelegramUser {
   id: string;
   firstName?: string;
@@ -337,7 +342,7 @@ export function verifyTelegramInitData(
   if (authMs > nowMs + skew) {
     return { ok: false, error: 'auth_date в будущем' };
   }
-  if (nowMs - authMs > 24 * 60 * 60 * 1000) {
+  if (nowMs - authMs > AUTH_MAX_AGE_MS) {
     return { ok: false, error: 'auth_date устарел' };
   }
 
@@ -376,6 +381,8 @@ export function verifyTelegramInitData(
 export function verifyVkLaunchParams(
   query: string,
   appSecret: string,
+  nowMs: number = Date.now(),
+  expectedAppId?: string,
 ): { ok: true; userId: string } | { ok: false; error: string } {
   let params: URLSearchParams;
   try {
@@ -413,6 +420,24 @@ export function verifyVkLaunchParams(
   const b = Buffer.from(sign, 'utf8');
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     return { ok: false, error: 'Подпись VK неверна' };
+  }
+
+  // Подпись не имеет срока годности сама по себе: без проверки vk_ts украденная ссылка
+  // запуска открывала бы аккаунт навсегда. Окно такое же, как у Telegram.
+  const tsRaw = params.get('vk_ts');
+  const ts = tsRaw === null ? NaN : Number(tsRaw);
+  if (!Number.isFinite(ts)) {
+    return { ok: false, error: 'Нет vk_ts' };
+  }
+  if (ts * 1000 > nowMs + 5 * 60 * 1000) {
+    return { ok: false, error: 'vk_ts в будущем' };
+  }
+  if (nowMs - ts * 1000 > AUTH_MAX_AGE_MS) {
+    return { ok: false, error: 'vk_ts устарел' };
+  }
+
+  if (expectedAppId !== undefined && expectedAppId.length > 0 && params.get('vk_app_id') !== expectedAppId) {
+    return { ok: false, error: 'Запуск из другого приложения VK' };
   }
 
   const userId = params.get('vk_user_id');

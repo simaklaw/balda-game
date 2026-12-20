@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { Dawg, GameConfig } from '@balda/shared';
 import { Room } from './Room';
 import type { PlayerConnection, RoomOptions } from './Room';
@@ -17,6 +18,8 @@ const START_RATING = 1000;
 
 export interface MatchmakerOptions {
   config?: GameConfig;
+  /** Стартовое слово для всех комнат (тесты); иначе — случайное из пула. */
+  startWord?: string;
   turnMs?: number;
   reconnectMs?: number;
   /** Постоянное хранилище профилей; без него рейтинг живёт в памяти. */
@@ -89,6 +92,7 @@ export class Matchmaker {
       this.waiting = this.createRoomObject();
     }
     const room = this.waiting;
+    this.assertNotSeated(room, accountId, 'Вы уже ищете соперника с этого аккаунта');
     const res = room.addPlayer(conn, name, this.ratingFor(name, accountId), this.gamesFor(name, accountId));
     return { room, ...res };
   }
@@ -104,6 +108,7 @@ export class Matchmaker {
   joinRoom(roomId: string, conn: PlayerConnection, name: string, accountId?: string): JoinResult | null {
     const room = this.rooms.get(roomId.trim().toUpperCase());
     if (!room || room.isFull || room.isFinished) return null;
+    this.assertNotSeated(room, accountId, 'Этот аккаунт уже в комнате');
     const res = room.addPlayer(conn, name, this.ratingFor(name, accountId), this.gamesFor(name, accountId));
     return { room, ...res };
   }
@@ -146,6 +151,15 @@ export class Matchmaker {
     this.waiting = null;
   }
 
+  /** Один аккаунт не может занять оба места: иначе самоигра фармит фишки и рейтинг. */
+  private assertNotSeated(room: Room, accountId: string | undefined, message: string): void {
+    if (accountId === undefined) return;
+    const accountIdFor = this.options.accountIdFor;
+    if (room.playerIds.some((pid) => pid !== '' && accountIdFor?.(pid) === accountId)) {
+      throw new Error(message);
+    }
+  }
+
   /** Рейтинг берётся из аккаунта, если игрок вошёл; имя — только запасной ключ без аккаунта. */
   private ratingFor(name: string, accountId?: string): number {
     const account = accountId === undefined ? null : (this.options.accounts?.findById(accountId) ?? null);
@@ -170,6 +184,7 @@ export class Matchmaker {
       id,
       dawg: this.dawg,
       config: this.options.config,
+      startWord: this.options.startWord,
       turnMs: this.options.turnMs,
       reconnectMs: this.options.reconnectMs,
       onStarted: this.options.onStarted,
@@ -198,9 +213,12 @@ export class Matchmaker {
   /** Сохранить результаты игроков завершившейся партии. */
   private applyRatings(room: Room): void {
     const outcome = room.lastOutcome;
-    if (outcome === null) return;
+    if (outcome === null || !outcome.counted) return;
     const names = room.names;
     const ids = room.playerIds;
+    // Подстраховка: если оба слота принадлежат одному аккаунту, результат не засчитываем.
+    const accountIds = ids.map((pid) => (pid === '' ? undefined : this.options.accountIdFor?.(pid)));
+    if (accountIds[0] !== undefined && accountIds[0] === accountIds[1]) return;
     const winner = room.winnerIndex;
     const store = this.options.players;
     const accounts = this.options.accounts;
@@ -222,12 +240,14 @@ export class Matchmaker {
     }
   }
 
+  /** Код комнаты из криптостойкого генератора, без коллизий с живыми комнатами. */
   private newId(): string {
-    let out = '';
-    for (let i = 0; i < ID_LENGTH; i++) {
-      out += ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]!;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      let out = '';
+      for (let i = 0; i < ID_LENGTH; i++) out += ID_CHARS[randomInt(ID_CHARS.length)]!;
+      if (!this.rooms.has(out)) return out;
     }
-    return out;
+    throw new Error('Не удалось создать комнату — попробуйте ещё раз');
   }
 }
 

@@ -64,6 +64,12 @@ const MOVE_OL = { letter: 'о', cell: { row: 0, col: 2 }, path: [{ row: 0, col: 
 const MOVE_BO = { letter: 'о', cell: { row: 0, col: 0 }, path: [{ row: 1, col: 0 }, { row: 0, col: 0 }] };
 const MOVE_AK_AGAIN = { letter: 'к', cell: { row: 2, col: 1 }, path: [{ row: 1, col: 1 }, { row: 2, col: 1 }] };
 
+/** Сыграть два хода (по одному на игрока): короче партия не меняет рейтинг и не даёт фишек. */
+function playTwoMoves(room: Room, firstId: string, secondId: string): void {
+  room.move(firstId, MOVE_AK);
+  room.move(secondId, MOVE_OL);
+}
+
 describe('Room', () => {
   let p0: FakeConn;
   let p1: FakeConn;
@@ -213,7 +219,8 @@ describe('Room', () => {
     const connA = new FakeConn();
     const connB = new FakeConn();
     const a = rated.addPlayer(connA, 'А', 1200);
-    rated.addPlayer(connB, 'Б', 1000);
+    const b = rated.addPlayer(connB, 'Б', 1000);
+    playTwoMoves(rated, a.playerId, b.playerId);
     rated.leave(a.playerId); // А ушёл — победил Б
     const over = connB.gameOver();
     expect(over).not.toBeNull();
@@ -255,10 +262,11 @@ describe('Matchmaker', () => {
   });
 
   it('рейтинг победителя растёт между партиями', () => {
-    const mm = new Matchmaker(dawg, { turnMs: 0, reconnectMs: 0 });
+    const mm = new Matchmaker(dawg, { config: CONFIG, startWord: 'бал', turnMs: 0, reconnectMs: 0 });
     const before = mm.getRating('Победитель');
     const host = mm.createRoom(new FakeConn(), 'Победитель');
     const guest = mm.joinRoom(host.room.id, new FakeConn(), 'Проигравший');
+    playTwoMoves(host.room, host.playerId, guest!.playerId);
     host.room.leave(guest!.playerId);
     expect(mm.getRating('Победитель')).toBeGreaterThan(before);
     expect(mm.getRating('Проигравший')).toBeLessThan(1000);
@@ -269,10 +277,11 @@ describe('Matchmaker', () => {
     const dir = mkdtempSync(join(tmpdir(), 'balda-pp-'));
     const store = new PlayerStore(join(dir, 'players.json'));
     store.load();
-    const mm = new Matchmaker(dawg, { turnMs: 0, reconnectMs: 0, players: store });
+    const mm = new Matchmaker(dawg, { config: CONFIG, startWord: 'бал', turnMs: 0, reconnectMs: 0, players: store });
     expect(mm.getProfile('Победитель')).toBeNull();
     const host = mm.createRoom(new FakeConn(), 'Победитель');
     const guest = mm.joinRoom(host.room.id, new FakeConn(), 'Проигравший');
+    playTwoMoves(host.room, host.playerId, guest!.playerId);
     host.room.leave(guest!.playerId);
     const winner = mm.getProfile('Победитель');
     expect(winner).not.toBeNull();
@@ -282,6 +291,36 @@ describe('Matchmaker', () => {
     expect(mm.getProfile('Неизвестный')).toBeNull();
     mm.dispose();
     store.dispose();
+  });
+
+  it('мгновенная сдача не даёт ни рейтинга, ни фишек (защита от сговора)', () => {
+    const rated = makeRoom();
+    const connB = new FakeConn();
+    const a = rated.addPlayer(new FakeConn(), 'А', 1200);
+    rated.addPlayer(connB, 'Б', 1000);
+    rated.leave(a.playerId);
+    const over = connB.gameOver();
+    expect(over).not.toBeNull();
+    expect(over!.winner).toBe(1);
+    expect(over!.deltaChips).toEqual([0, 0]);
+    expect(over!.deltaRating).toEqual([0, 0]);
+    expect(rated.lastOutcome!.counted).toBe(false);
+    rated.dispose();
+  });
+
+  it('один аккаунт не садится на оба места: ни в быстром матче, ни по коду', () => {
+    const accountOf = new Map<string, string>();
+    const mm = new Matchmaker(dawg, { turnMs: 0, reconnectMs: 0, accountIdFor: (pid) => accountOf.get(pid) });
+    const first = mm.quickMatch(new FakeConn(), 'А', 'acc-1');
+    accountOf.set(first.playerId, 'acc-1');
+    expect(() => mm.quickMatch(new FakeConn(), 'А2', 'acc-1')).toThrow(/уже ищете/);
+    const other = mm.quickMatch(new FakeConn(), 'Б', 'acc-2');
+    expect(other.room).toBe(first.room);
+
+    const host = mm.createRoom(new FakeConn(), 'В', 'acc-3');
+    accountOf.set(host.playerId, 'acc-3');
+    expect(() => mm.joinRoom(host.room.id, new FakeConn(), 'В2', 'acc-3')).toThrow(/уже в комнате/);
+    mm.dispose();
   });
 
   it('ничья: applyResult вызван с won=false для обоих, дельты нулевые', () => {

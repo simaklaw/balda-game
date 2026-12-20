@@ -34,8 +34,11 @@ USER balda
 
 EXPOSE 3001
 
-# /health отвечает и по HTTP, и содержит счётчики комнат/игроков.
+# /health отвечает по HTTP (только живость).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/health').then(r=>r.ok?process.exit(0):process.exit(1)).catch(()=>process.exit(1))"
 
-CMD ["npm", "run", "start", "--workspace", "server"]
+# Запускаем node напрямую: через npm сигнал SIGTERM не доходит до сервера, и результаты
+# последних партий не успевают записаться при остановке контейнера.
+WORKDIR /app/server
+CMD ["node", "--import", "tsx", "src/index.ts"]

@@ -68,7 +68,15 @@ export interface RoomOptions {
   startWord?: string;
 }
 
+/**
+ * Минимум ходов в партии, чтобы результат менял рейтинг и давал фишки.
+ * Иначе победу можно «выиграть» мгновенной сдачей напарника по сговору.
+ */
+export const MIN_MOVES_FOR_RESULT = 2;
+
 export interface RoomOutcome {
+  /** Результат засчитывается (рейтинг, фишки, счётчики партий). false — слишком короткая партия. */
+  counted: boolean;
   /** Новые рейтинги игроков после партии. */
   newRatings: number[];
   deltaRating: number[];
@@ -364,8 +372,9 @@ export class Room {
   private computeOutcome(): RoomOutcome {
     const [r0, r1] = this.ratings;
     const winner = this.game.winner;
-    if (winner === null) {
+    if (winner === null || this.game.history.length < MIN_MOVES_FOR_RESULT) {
       return {
+        counted: winner === null,
         newRatings: [r0, r1],
         deltaRating: [0, 0],
         deltaChips: [0, 0],
@@ -375,6 +384,7 @@ export class Room {
     const [g0, g1] = [this.slots[0]?.games ?? 0, this.slots[1]?.games ?? 0];
     const [n0, n1] = calcElo(r0, r1, score0, kFactor(g0, r0), kFactor(g1, r1));
     return {
+      counted: true,
       newRatings: [n0, n1],
       deltaRating: [n0 - r0, n1 - r1],
       deltaChips: [winner === 0 ? CHIPS_PER_WIN : 0, winner === 1 ? CHIPS_PER_WIN : 0],
