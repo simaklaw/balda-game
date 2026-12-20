@@ -200,8 +200,10 @@ describe('Authenticator', () => {
 describe('verifyVkLaunchParams', () => {
   // Алгоритм: https://dev.vk.com/ru/mini-apps/development/launch-params-sign
   const secret = 'wvl68m4dR1UpLrVRli';
+  const nowSec = Math.floor(Date.now() / 1000);
   const query = buildVkLaunchParams(secret, {
     vk_user_id: '494075',
+    vk_ts: String(nowSec),
     vk_app_id: '6736218',
     vk_is_app_user: '1',
     vk_are_notifications_enabled: '1',
@@ -214,6 +216,24 @@ describe('verifyVkLaunchParams', () => {
     const r = verifyVkLaunchParams(query, secret);
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.userId).toBe('494075');
+  });
+
+  it('отклоняет устаревшие параметры запуска (украденная ссылка)', () => {
+    const old = buildVkLaunchParams(secret, {
+      vk_user_id: '494075',
+      vk_ts: String(nowSec - 3 * 24 * 60 * 60),
+      vk_app_id: '6736218',
+    });
+    const r = verifyVkLaunchParams(old, secret);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/устарел/);
+  });
+
+  it('отклоняет параметры без vk_ts', () => {
+    const noTs = buildVkLaunchParams(secret, { vk_user_id: '494075', vk_app_id: '6736218' });
+    const r = verifyVkLaunchParams(noTs, secret);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/vk_ts/);
   });
 
   it('отклоняет подделанный sign', () => {
@@ -272,6 +292,7 @@ describe('verifyOkLaunchParams', () => {
     });
     const vkProof = buildVkLaunchParams(secret, {
       vk_user_id: '99',
+      vk_ts: String(Math.floor(Date.now() / 1000)),
       vk_app_id: '1',
       vk_platform: 'web',
     });

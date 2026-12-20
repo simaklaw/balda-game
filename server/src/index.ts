@@ -32,15 +32,39 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((s) => s.trim())
   .filter((s) => s.length > 0);
-/** За обратным прокси (Caddy/nginx) реальный адрес клиента — в X-Forwarded-For. Включать только за доверенным прокси. */
+/**
+ * За обратным прокси (Caddy/nginx/Render) реальный адрес клиента — в X-Forwarded-For.
+ * Включать только за доверенным прокси. Каждый прокси дописывает адрес В КОНЕЦ списка, а начало
+ * списка подставляет сам клиент, поэтому доверять можно только элементу справа.
+ * TRUSTED_PROXY_HOPS — сколько доверенных прокси стоит перед сервером (1 — Caddy/nginx; у Render
+ * число прокси зависит от их сети — проверьте, какой адрес видит сервер, прежде чем задавать).
+ * Без TRUSTED_PROXY_HOPS берётся первый элемент (старое поведение): такой адрес можно подделать,
+ * поэтому лимиты по IP тогда обходятся — сервер предупреждает об этом при старте.
+ */
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+const hopsRaw = Number(process.env.TRUSTED_PROXY_HOPS);
+const TRUSTED_PROXY_HOPS = Number.isInteger(hopsRaw) && hopsRaw >= 1 ? hopsRaw : null;
+if (TRUST_PROXY && TRUSTED_PROXY_HOPS === null) {
+  console.warn(
+    '[server] TRUST_PROXY=1 без TRUSTED_PROXY_HOPS: берётся первый адрес из X-Forwarded-For, ' +
+      'его подделывает клиент — лимиты по IP обходятся. Задайте TRUSTED_PROXY_HOPS.',
+  );
+}
 function clientIp(req: IncomingMessage): string {
   if (TRUST_PROXY) {
     const header = req.headers['x-forwarded-for'];
-    const first = (Array.isArray(header) ? header[0] : header)?.split(',')[0]?.trim();
-    if (first !== undefined && first !== '') return first;
+    const parts = (Array.isArray(header) ? header.join(',') : (header ?? ''))
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p !== '');
+    const picked = TRUSTED_PROXY_HOPS === null ? parts[0] : parts[parts.length - TRUSTED_PROXY_HOPS];
+    if (picked !== undefined && isIpLike(picked)) return picked;
   }
   return req.socket.remoteAddress ?? 'unknown';
+}
+/** Грубая проверка формата адреса: ключ лимитов не должен быть произвольной строкой. */
+function isIpLike(value: string): boolean {
+  return value.length <= 45 && /^[0-9a-fA-F:.]+$/.test(value);
 }
 const PING_INTERVAL_MS = 30_000;
 const MAX_SOCKETS_PER_IP = Number(process.env.MAX_SOCKETS_PER_IP ?? 8);
@@ -94,7 +118,7 @@ const matchmaker = new Matchmaker(dawg, {
   onMoveRejected: (code) => metrics.inc('balda_move_rejected_total', { code }),
 });
 
-/** Создание гостевых аккаунтов: иначе один клиент забивает хранилище (лимит 100k) и тормозит запись. */
+/** Создание аккаунтов без подписи платформы (guest, yandex): иначе один клиент забивает хранилище (лимит 100k) и тормозит запись. */
 const GUEST_CREATE_LIMIT = Number(process.env.GUEST_CREATE_LIMIT ?? 10);
 const guestCreateLimiter = createRateLimiter({ limit: GUEST_CREATE_LIMIT, windowMs: 60 * 60 * 1000 });
 const httpLimiter = createRateLimiter({ limit: HTTP_RATE_LIMIT, windowMs: HTTP_RATE_WINDOW_MS });
@@ -168,14 +192,8 @@ const httpServer = createServer((req, res) => {
   }
   if (req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({
-      ok: true,
-      words: dictSize,
-      dictSource,
-      rooms: matchmaker.roomCount,
-      players: playerStore.size,
-      accounts: accountStore.size,
-    }));
+    // Публичный эндпоинт: только живость. Счётчики — в /metrics за токеном.
+    res.end(JSON.stringify({ ok: true, words: dictSize }));
     return;
   }
   if (req.url === '/metrics') {
@@ -187,6 +205,11 @@ const httpServer = createServer((req, res) => {
         res.end('forbidden');
         return;
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      // В production без токена метрики не отдаём: они раскрывают нагрузку и размер базы.
+      res.writeHead(404);
+      res.end();
+      return;
     }
     res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
     res.end(metrics.render());
@@ -293,9 +316,11 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
     try {
       switch (msg.type) {
         case 'auth': {
-          if (msg.provider === 'guest' && msg.accountId === undefined && !guestCreateLimiter.allow(ip)) {
+          const createsUnsignedAccount =
+            (msg.provider === 'guest' || msg.provider === 'yandex') && msg.accountId === undefined;
+          if (createsUnsignedAccount && !guestCreateLimiter.allow(ip)) {
             metrics.inc('balda_auth_failed_total');
-            sendTo(socket, { type: 'auth-failed', message: 'Слишком много новых гостей с этого адреса, попробуйте позже' });
+            sendTo(socket, { type: 'auth-failed', message: 'Слишком много новых аккаунтов с этого адреса, попробуйте позже' });
             break;
           }
           const result = authenticator.authenticate({
@@ -540,7 +565,13 @@ wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
     const session = sessions.get(socket);
     if (!session || session.roomId === null || session.playerId === null) return;
     const room = matchmaker.getRoom(session.roomId);
-    if (room) room.handleDisconnect(conn);
+    if (room) {
+      room.handleDisconnect(conn);
+      // Партия уже закончена: запись playerId→accountId больше не нужна (иначе карта растёт вечно).
+      if (room.isFinished) accountByPlayerId.delete(session.playerId);
+    } else {
+      accountByPlayerId.delete(session.playerId);
+    }
   });
 });
 
@@ -554,19 +585,26 @@ httpServer.listen(PORT, () => {
   );
 });
 
-function shutdown(): void {
+let shuttingDown = false;
+function shutdown(exitCode = 0): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
   matchmaker.dispose();
   playerStore.dispose();
-  void accountStore.drain().finally(() => httpServer.close(() => process.exit(0)));
-  setTimeout(() => process.exit(0), 2000).unref();
+  for (const client of wss.clients) client.close(1001, 'Сервер перезапускается');
+  void accountStore.drain().finally(() => httpServer.close(() => process.exit(exitCode)));
+  // Запись в Upstash имеет таймаут 8 с: даём ей закончиться до принудительного выхода.
+  setTimeout(() => process.exit(exitCode), 8000).unref();
 }
 
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('SIGINT', () => shutdown());
+process.on('SIGTERM', () => shutdown());
 
 process.on('uncaughtException', (err) => {
+  // Состояние после необработанного исключения ненадёжно: сохраняем результаты и перезапускаемся.
   console.error('[server] uncaughtException:', err);
   metrics.inc('balda_uncaught_errors_total');
+  shutdown(1);
 });
 process.on('unhandledRejection', (reason) => {
   console.error('[server] unhandledRejection:', reason);
