@@ -8,7 +8,7 @@
 
 ```ts
 interface PlatformAdapter {
-  readonly id: 'web' | 'yandex' | 'vk' | 'telegram';
+  readonly id: 'web' | 'yandex' | 'vk' | 'ok' | 'telegram';
   ready(): Promise<void>;              // «игра загрузилась» (требование Яндекс Игр)
   getPlayerName(): Promise<string | null>;
   showInterstitial(): Promise<void>;   // межстраничная реклама, резолв после закрытия
@@ -67,9 +67,11 @@ interface PlatformAdapter {
 
 Отдельного адаптера нет: OK больше не принимает новые игры напрямую —
 «Создание игр и пользовательских приложений теперь происходит через VK Mini Apps»
-(apiok.ru/apps/rules), а ok-js-sdk не обновлялся с 2019 года. Игра регистрируется
-как VK Mini App и запускается в OK через ту же платформу VK Mini Apps, поэтому
-запуск с `ok.ru` распознаётся как VK-платформа и обслуживается `VKAdapter`.
+(apiok.ru/apps/rules), а ok-js-sdk не обновлялся с 2019 года. Детектор распознаёт
+запуск с `ok.ru` как платформу `ok` (и целевая сборка `build:ok`), но обслуживается она
+`WebAdapter` (без рекламы, профиля и облачных сейвов). Полноценная интеграция возможна
+только если игра опубликована как VK Mini App и запускается в OK через неё — тогда
+работает `VKAdapter`.
 
 ## Telegram Mini Apps (`telegram.ts`)
 

@@ -244,6 +244,8 @@ export class Room {
       slot.conn.send({ type: 'error', message: ERROR_TEXT[code] });
       return;
     }
+    // Допустимых ходов не осталось — заканчиваем сразу, а не ждём таймер хода.
+    this.game.endIfNoLegalMoves();
     if (this.isFinished) {
       this.handleFinished();
     } else {

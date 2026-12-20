@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
   pages: write
   id-token: write
 
@@ -20,6 +19,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -29,7 +29,12 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # Не публикуем сломанную сборку: те же проверки, что в CI.
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run build:web
+      - run: node scripts/check-dist.mjs client/dist/web web
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist/web

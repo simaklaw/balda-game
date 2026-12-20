@@ -9,30 +9,25 @@
 - `client/src/net/protocol` — 12
 - `client/src/platform/types` — 9
 - `client/src/ui/Button` — 8
-- `shared/src/types` — 7
+- `shared/src/letters` — 7
 - `client/src/audio/Sound` — 7
-- `shared/src/letters` — 6
+- `shared/src/types` — 6
+- `shared/src/board` — 5
+- `shared/src/dawg` — 5
 - `server/src/accounts` — 5
-- `client/src/economy/econ` — 5
 - `client/src/net/GameNet` — 5
 - `client/src/ui/safeArea` — 5
-- `shared/src/board` — 4
 
 ## shared/src
 
-- **abTesting.ts** (667 стр.) экспорт: ExperimentVariant, Experiment, TargetingRules, ExperimentAssignment, ExperimentResult, ABTestingConfig, DEFAULT_AB_TESTING_CONFIG, DEFAULT_EXPERIMENTS, …
 - **ai.ts** (113 стр.) экспорт: Difficulty, AiCandidate, findAiMove · импорт: shared:board, shared:dawg, shared:letters, shared:types
-- **analytics.ts** (706 стр.) экспорт: AnalyticsEventType, AnalyticsEvent, GameStartEvent, GameEndEvent, MoveEvent, WordFoundEvent, RatingChangeEvent, AchievementEvent, …
-- **antiCheat.ts** (348 стр.) экспорт: MoveTelemetry, PlayerProfile, ShadowEntry, AntiCheatConfig, DEFAULT_ANTI_CHEAT_CONFIG, WINDOW_SIZE, MIN_HISTORY_FOR_PATTERN, SuspicionReason, … · импорт: shared:types
 - **board.ts** (108 стр.) экспорт: Board · импорт: shared:letters, shared:types
-- **cosmetics.ts** (549 стр.) экспорт: ThemeType, Theme, TileType, TileSkin, TitleType, PlayerTitle, FrameType, PlayerFrame, …
 - **dawg.ts** (155 стр.) экспорт: DawgBuilder, Dawg · импорт: shared:letters
-- **game.ts** (135 стр.) экспорт: Game · импорт: shared:board, shared:dawg, shared:letters, shared:rules, shared:types
-- **index.ts** (16 стр.) экспорт: — · импорт: shared:abTesting, shared:ai, shared:analytics, shared:antiCheat, shared:board, shared:cosmetics, shared:dawg, shared:game, shared:letters, shared:moderation, shared:reactions, shared:retention, shared:rules, shared:startWords, shared:types
+- **game.ts** (148 стр.) экспорт: Game · импорт: shared:board, shared:dawg, shared:hasMove, shared:letters, shared:rules, shared:types
+- **hasMove.ts** (67 стр.) экспорт: hasLegalMove · импорт: shared:board, shared:dawg, shared:letters, shared:types
+- **index.ts** (11 стр.) экспорт: — · импорт: shared:ai, shared:board, shared:dawg, shared:game, shared:hasMove, shared:letters, shared:reactions, shared:rules, shared:startWords, shared:types
 - **letters.ts** (21 стр.) экспорт: CYRILLIC_LETTERS, normalizeWord, normalizeLetter, isCyrillicLetter
-- **moderation.ts** (529 стр.) экспорт: ReportReason, ReportStatus, WordReport, WordModeration, ModerationStats, ReportFilter, ModerationConfig, DEFAULT_MODERATION_CONFIG, …
 - **reactions.ts** (16 стр.) экспорт: REACTIONS, REACTION_COOLDOWN_MS, isReactionId
-- **retention.ts** (671 стр.) экспорт: RetentionPeriod, PlayerSession, PlayerRetention, CohortRetention, RetentionMetrics, RetentionConfig, DEFAULT_RETENTION_CONFIG, RetentionSystem, …
 - **rules.ts** (73 стр.) экспорт: wordFromPath, validateMove · импорт: shared:board, shared:dawg, shared:letters, shared:types
 - **startWords.ts** (222 стр.) экспорт: START_WORDS, pickStartWord
 - **types.ts** (82 стр.) экспорт: CellPos, GameConfig, minWordLengthFor, defaultConfigFor, DEFAULT_CONFIG, MoveInput, MoveErrorCode, MoveResult, …
@@ -41,7 +36,7 @@
 
 - **Matchmaker.ts** (206 стр.) экспорт: MatchmakerOptions, JoinResult, Matchmaker · импорт: server:PlayerStore, server:Room, server:accounts
 - **PlayerStore.ts** (118 стр.) экспорт: START_RATING, PlayerRecord, nameKey, PlayerStore · импорт: server:elo
-- **Room.ts** (435 стр.) экспорт: RECONNECT_MS, TURN_MS, DEFAULT_RATING, PlayerConnection, RoomOptions, RoomOutcome, Room · импорт: server:elo, server:protocol
+- **Room.ts** (437 стр.) экспорт: RECONNECT_MS, TURN_MS, DEFAULT_RATING, PlayerConnection, RoomOptions, RoomOutcome, Room · импорт: server:elo, server:protocol
 - **accountBackend.ts** (68 стр.) экспорт: AccountBackend, UpstashAccountBackend · импорт: server:accounts
 - **accounts.ts** (326 стр.) экспорт: START_RATING, Provider, Account, isProvider, sanitizeDisplayName, hashSecret, generateSecret, verifySecretHash, … · импорт: server:accountBackend, server:elo
 - **auth.ts** (465 стр.) экспорт: AuthRequest, AuthResult, AuthEnv, Authenticator, TelegramUser, verifyTelegramInitData, verifyVkLaunchParams, verifyOkLaunchParams · импорт: server:accounts
@@ -63,11 +58,6 @@
 - **dict/definitions.ts** (199 стр.) экспорт: DefinitionSource, WordDefinition, stripHtml, formatDefinitions, LookupOutcome
 - **dict/devWords.ts** (747 стр.) экспорт: DEV_WORDS
 - **dict/dictionary.ts** (135 стр.) экспорт: LoadedDawg · импорт: client:dict/devWords
-- **economy/econ.ts** (101 стр.) экспорт: ECON, Wallet, Session, Outcome, Refusal, Result, newWallet, enterTable, …
-- **economy/policy.ts** (30 стр.) экспорт: PlayMode, ModePolicy, MODE_POLICY, canEnterMode · импорт: client:economy/tables
-- **economy/progress.ts** (164 стр.) экспорт: LEAGUES, LeagueInfo, leagueOf, QuestKind, Quest, questTitle, dayKey, questFor, … · импорт: client:economy/econ
-- **economy/tables.ts** (34 стр.) экспорт: Table, TABLES, DIFFICULTY_CAPTION, tablePayout, lockReason, fmt · импорт: client:economy/econ
-- **economy/walletStore.ts** (22 стр.) экспорт: WALLET_KEY, parseWallet, serializeWallet · импорт: client:economy/econ
 - **game/SelectionModel.ts** (184 стр.) экспорт: SelectionPhase, SelectionSnapshot, BoardReader, SelectionModel
 - **game/TimerModel.ts** (112 стр.) экспорт: TimeControlKind, TimeControlConfig, TIME_PRESETS, TimerModel
 - **game/leaderboard.ts** (99 стр.) экспорт: LeaderboardEntry, LEADERBOARD_MAX, LEADERBOARD_KEY, sortEntries, parseLeaderboard, addResult, serializeLeaderboard, formatEntry · импорт: client:game/TimerModel

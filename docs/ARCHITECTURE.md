@@ -10,7 +10,7 @@
         ├──► VK Bridge (VK / OK)
         └──► Telegram WebApp API
         ▼ (WebSocket/WSS — с этапа 4)
-[Node.js-сервер] — DAWG, authoritative server, комнаты, Эло, античит
+[Node.js-сервер] — DAWG, authoritative server, комнаты, Эло, лимиты соединений и сообщений
 ```
 
 ## Принципы

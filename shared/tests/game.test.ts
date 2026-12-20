@@ -164,3 +164,26 @@ describe('Game', () => {
     expect(minWordLengthFor(7)).toBe(3);
   });
 });
+
+describe('Game.endIfNoLegalMoves', () => {
+  it('завершает партию по очкам, когда допустимых ходов не осталось', () => {
+    const game = new Game(Dawg.fromWords(['балда', 'садл']), cfg5, 'балда');
+    game.submitMove({ player: 0, letter: 'с', cell: p(1, 4), path: [p(1, 4), p(2, 4), p(2, 3), p(2, 2)] });
+    expect(game.endIfNoLegalMoves()).toBe(true);
+    expect(game.status).toBe('finished');
+    expect(game.endReason).toBe('no_moves');
+    expect(game.winner).toBe(0);
+  });
+
+  it('не завершает партию, пока ход есть', () => {
+    const game = new Game(Dawg.fromWords(['балда', 'салда', 'садл']), cfg5, 'балда');
+    expect(game.endIfNoLegalMoves()).toBe(false);
+    expect(game.status).toBe('playing');
+  });
+
+  it('повторный вызов после конца партии ничего не меняет', () => {
+    const game = new Game(Dawg.fromWords(['балда']), cfg5, 'балда');
+    expect(game.endIfNoLegalMoves()).toBe(true);
+    expect(game.endIfNoLegalMoves()).toBe(false);
+  });
+});

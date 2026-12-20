@@ -15,15 +15,15 @@
     "truncationSuffix": "…"
   },
   "counts": {
-    "gameWords": 67296,
-    "wordsWithDefinitions": 47642,
-    "coverageRatio": 0.707947,
-    "definitionVariants": 47813,
+    "gameWords": 67291,
+    "wordsWithDefinitions": 47640,
+    "coverageRatio": 0.70797,
+    "definitionVariants": 47811,
     "wordsWithMultipleDefinitions": 171
   },
   "output": {
     "file": "definitions.json",
-    "sha256": "6d95aeb899c627a583524d92f7274e127391211f79a5dfc9cc5a7b71ef29f295",
-    "bytes": 8806103
+    "sha256": "ef871c2d947eb44f93a03817ef17f4008699eafb3cc1d071f398e90d234b783a",
+    "bytes": 8805911
   }
 }

@@ -1105,6 +1105,7 @@
 поземина	unverified
 поземок	form-of:поземка
 позык	unverified
+полдвенадцатого	blocklist
 политипажня	unverified
 политическая	form-of:политический
 полночи	form-of:полночь
@@ -1407,10 +1408,13 @@
 рогоза	form-of:рогоз
 рогулечка	unverified
 розанец	unverified
+розбить	blocklist
+розмыть	blocklist
 ройка	form-of:роек
 рольная	form-of:рольный
 романизирование	unverified
 романовка	proper-or-abbr:Geox
+ропать	blocklist
 росстанье	unverified
 роупджампинг	unverified
 роялишка	unverified
@@ -1512,6 +1516,7 @@
 слепушонок	unverified
 слуда	unverified
 случившееся	form-of:случившийся
+слых	blocklist
 слюнявец	unverified
 смарывание	unverified
 смешное	form-of:смешной
