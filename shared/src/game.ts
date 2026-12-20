@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { hasLegalMove } from './hasMove';
 import type { Dawg } from './dawg';
 import { normalizeLetter, normalizeWord } from './letters';
 import { validateMove } from './rules';
@@ -124,6 +125,18 @@ export class Game {
 
   private updateStatus(): void {
     if (this.board.isFull()) this.finishByScore('board_full');
+  }
+
+  /**
+   * Завершить партию, если допустимых ходов не осталось (они общие для обоих игроков).
+   * Вызывает авторитетный сервер после каждого хода: иначе игрок без вариантов ждёт таймер хода.
+   * @returns true, если партия завершена этим вызовом.
+   */
+  endIfNoLegalMoves(): boolean {
+    if (this.status !== 'playing') return false;
+    if (hasLegalMove(this.board, this.dawg, this.config, this.usedWords)) return false;
+    this.finishByScore('no_moves');
+    return true;
   }
 
   private finish(winner: number | null, reason: Exclude<EndReason, null>): void {
