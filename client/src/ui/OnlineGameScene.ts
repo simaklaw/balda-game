@@ -567,8 +567,19 @@ export class OnlineGameScene {
     this.keyboard.visible = false;
     this.reconnectAttempts = 0;
     this.refresh();
-    if (state.status === 'finished' && !this.gameOverShown && this.lastGameOverMsg) {
-      this.showGameOver(this.lastGameOverMsg);
+    if (state.status === 'finished' && !this.gameOverShown) {
+      // Сообщение game-over могло потеряться при обрыве связи: собираем итог из состояния,
+      // иначе игрок застрянет на экране доски без выхода в меню.
+      this.showGameOver(
+        this.lastGameOverMsg ?? {
+          type: 'game-over',
+          winner: state.winner,
+          scores: state.players.map((p) => p.score),
+          reason: state.endReason,
+          deltaRating: [0, 0],
+          deltaChips: [0, 0],
+        },
+      );
     }
   }
 

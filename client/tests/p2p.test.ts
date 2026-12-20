@@ -10,6 +10,12 @@ import type { ServerMessage } from '../src/net/protocol';
 
 describe('код связи', () => {
   const sig = { type: 'offer' as const, sdp: 'v=0\r\no=- 1 2 IN IP4 0.0.0.0\r\na=ice-ufrag:абв\r\n', name: 'Анна' };
+  it('чужое имя обрезается, слишком длинный код отклоняется', () => {
+    const bytes = new TextEncoder().encode(JSON.stringify({ t: 'offer', s: sig.sdp, n: 'Я'.repeat(200) }));
+    const raw = 'BD1.' + btoa(String.fromCharCode(...bytes));
+    expect(decodeSignal(raw, 'offer').name.length).toBe(24);
+    expect(() => decodeSignal(encodeSignal(sig) + 'A'.repeat(30_000), 'offer')).toThrow(/слишком длинный/);
+  });
   it('кодируется и читается обратно вместе с именем (в том числе кириллицей)', () => {
     expect(decodeSignal(encodeSignal(sig), 'offer')).toEqual(sig);
   });
@@ -201,4 +207,5 @@ describe('запасной путь через сервис обмена', () =>
     expect(asm.push({ from: 'h', k: 'd', id: 'c', i: 5, n: 2, d: 'a' })).toBeNull();
     expect(parseRelayEvent(JSON.stringify({ event: 'message', message: JSON.stringify({ from: 'h', k: 'd', id: 1 }) }))).toBeNull();
   });
+
 });
