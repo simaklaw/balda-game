@@ -245,7 +245,21 @@ wss.on('error', (err) => {
   metrics.inc('balda_ws_errors_total');
 });
 
+/**
+ * Диагностика для настройки TRUSTED_PROXY_HOPS: пока число прокси не задано, первые подключения
+ * пишут в лог цепочку X-Forwarded-For (по ней видно, сколько прокси перед сервером). Пять строк за запуск.
+ */
+let xffDiagLeft = TRUST_PROXY && TRUSTED_PROXY_HOPS === null ? 5 : 0;
+
 wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
+  if (xffDiagLeft > 0) {
+    xffDiagLeft--;
+    const header = req.headers['x-forwarded-for'];
+    console.log(
+      '[server] диагностика прокси: X-Forwarded-For=[' + String(Array.isArray(header) ? header.join(',') : (header ?? '')).slice(0, 200) +
+        '], socket=' + String(req.socket.remoteAddress),
+    );
+  }
   const ip = clientIp(req);
   const current = socketsPerIp.get(ip) ?? 0;
   if (current >= MAX_SOCKETS_PER_IP) {

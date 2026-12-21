@@ -42,7 +42,7 @@
 - **auth.ts** (490 стр.) экспорт: AuthRequest, AuthResult, AuthEnv, Authenticator, TelegramUser, verifyTelegramInitData, verifyVkLaunchParams, verifyOkLaunchParams · импорт: server:accounts
 - **dictionary.ts** (38 стр.) экспорт: LoadedDictionary, loadDictionary
 - **elo.ts** (32 стр.) экспорт: CHIPS_PER_WIN, kFactor, calcElo
-- **index.ts** (614 стр.) экспорт: — · импорт: server:Matchmaker, server:PlayerStore, server:Room, server:accountBackend, server:accounts, server:auth, server:dictionary, server:metrics, server:origin, server:protocol, server:rateLimit
+- **index.ts** (628 стр.) экспорт: — · импорт: server:Matchmaker, server:PlayerStore, server:Room, server:accountBackend, server:accounts, server:auth, server:dictionary, server:metrics, server:origin, server:protocol, server:rateLimit
 - **metrics.ts** (69 стр.) экспорт: Metrics
 - **origin.ts** (25 стр.) экспорт: originMatches
 - **protocol.ts** (214 стр.) экспорт: RoomState, PlayerProfile, AuthProvider, ClientMessage, ServerMessage, parseClientMessage
