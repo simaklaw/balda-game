@@ -137,8 +137,8 @@
         opacity: 0.5;
       }
     </style>
-    <!-- SDK Telegram Mini Apps: создаёт window.Telegram.WebApp до старта игры. -->
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <!-- SDK Telegram Mini Apps подгружается из кода (platform/telegram.ts) только внутри Telegram:
+         статический скрипт подвешивает загрузку там, где домен Telegram недоступен. -->
   </head>
   <body>
     <h1 class="sr-only">Балда — словесная игра</h1>

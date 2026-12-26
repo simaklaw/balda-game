@@ -3,7 +3,7 @@ import { WebAdapter } from './web';
 import { loadYandexSdk, YandexAdapter } from './yandex';
 import { VKAdapter } from './vk';
 import type { VkBridgeApi } from './vk';
-import { TelegramAdapter, getTelegramWebApp } from './telegram';
+import { TelegramAdapter, loadTelegramSdk } from './telegram';
 import { buildTarget, resolvePlatform } from './target';
 
 export { buildTarget, parseTarget, resolvePlatform } from './target';
@@ -73,8 +73,8 @@ export async function createAdapter(): Promise<PlatformAdapter> {
     }
   }
   if (hint === 'telegram') {
-    // WebApp уже создан скриптом telegram-web-app.js в index.html.
-    const webApp = getTelegramWebApp();
+    // Скрипт telegram-web-app.js подгружается здесь, а не из index.html (см. loadTelegramSdk).
+    const webApp = await loadTelegramSdk();
     if (webApp !== null) return new TelegramAdapter(webApp);
   }
   // Наличие OK-адаптера зависит от статуса приложения на платформе.

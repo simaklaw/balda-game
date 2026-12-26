@@ -78,7 +78,7 @@
 - **platform/index.ts** (98 стр.) экспорт: AD_MIN_INTERVAL_MS, detectPlatform, shouldShowInterstitial · импорт: client:platform/social, client:platform/target, client:platform/telegram, client:platform/types, client:platform/vk, client:platform/web, client:platform/yandex
 - **platform/social.ts** (61 стр.) экспорт: parseLaunchRoom, buildInviteLink
 - **platform/target.ts** (33 стр.) экспорт: isApkBuild, parseTarget, buildTarget, resolvePlatform · импорт: client:platform/types
-- **platform/telegram.ts** (184 стр.) экспорт: TG_STORAGE_TIMEOUT_MS, TelegramWebAppLike, getTelegramWebApp, TelegramAdapter · импорт: client:platform/types
+- **platform/telegram.ts** (212 стр.) экспорт: TG_STORAGE_TIMEOUT_MS, TelegramWebAppLike, getTelegramWebApp, TelegramAdapter · импорт: client:platform/types
 - **platform/types.ts** (112 стр.) экспорт: PlatformId, PlatformStorage, LeaderboardRow, PlatformLeaderboards, AuthProof, PlatformProfile, PlatformSocial, PlatformCapabilities, …
 - **platform/vk.ts** (215 стр.) экспорт: VkBridgeApi, AD_GUARD_MS, VKAdapter · импорт: client:platform/social, client:platform/types
 - **platform/web.ts** (71 стр.) экспорт: WebAdapter · импорт: client:platform/social, client:platform/types
