@@ -21,8 +21,8 @@ if (bad.length) {
   process.exit(1);
 }
 // Скрипт Telegram SDK блокирует старт; площадкам Яндекс/VK/OK он не нужен (и сторонние скрипты не любят модераторы).
-if (['yandex', 'vk', 'ok'].includes(EXPECTED_TARGET ?? '') && html.includes('telegram.org')) {
-  console.error('В index.html сборки ' + EXPECTED_TARGET + ' остался скрипт telegram.org');
+if (html.includes('telegram.org')) {
+  console.error('В index.html остался скрипт telegram.org: он подвешивает загрузку там, где домен недоступен');
   process.exit(1);
 }
 if (!existsSync(DIST + '/dict/words.txt')) {

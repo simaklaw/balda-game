@@ -23,6 +23,34 @@ export interface TelegramWebAppLike {
   };
 }
 
+const SDK_URL = 'https://telegram.org/js/telegram-web-app.js';
+const SDK_TIMEOUT_MS = 4000;
+
+/** Подгружает SDK Telegram (только внутри Telegram); при ошибке или таймауте — null, игра идёт как веб. */
+export async function loadTelegramSdk(): Promise<TelegramWebAppLike | null> {
+  try {
+    if (getTelegramWebApp() === null) {
+      await new Promise<void>((resolve, reject) => {
+        const script = document.createElement('script');
+        const timer = setTimeout(() => reject(new Error('SDK Telegram: таймаут')), SDK_TIMEOUT_MS);
+        script.src = SDK_URL;
+        script.onload = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        script.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error('SDK Telegram не загрузился'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+  } catch {
+    return null;
+  }
+  return getTelegramWebApp();
+}
+
 /** Достаёт WebApp из глобального объекта; вне Telegram или без скрипта — null. */
 export function getTelegramWebApp(): TelegramWebAppLike | null {
   try {
