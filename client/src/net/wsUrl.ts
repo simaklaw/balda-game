@@ -2,8 +2,18 @@
  * Адрес WebSocket-сервера:
  * явный override (window.BALDA_WS_URL / localStorage) → иначе тот же хост.
  */
+/** Адрес из сборки: `BALDA_WS_URL=wss://host/ws npm run build:yandex` (переезд сервера без правки кода). */
+declare const __BALDA_WS_URL__: string | undefined;
+
+export const DEFAULT_WS_URL = 'wss://balda-server-mrp1.onrender.com/ws';
+
+function buildWsUrl(): string {
+  const v = typeof __BALDA_WS_URL__ === 'undefined' ? '' : __BALDA_WS_URL__.trim();
+  return /^wss?:\/\/\S+$/.test(v) ? v : DEFAULT_WS_URL;
+}
+
 /** Рабочий игровой сервер: клиент на GitHub Pages / площадках живёт на другом хосте, чем сервер. */
-export const PRODUCTION_WS_URL = 'wss://balda-server-mrp1.onrender.com/ws';
+export const PRODUCTION_WS_URL = buildWsUrl();
 
 function isLocalHost(host: string): boolean {
   const name = host.split(':')[0] ?? '';

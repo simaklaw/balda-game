@@ -72,8 +72,8 @@
 - **net/p2p/room.ts** (183 стр.) экспорт: ROOM_CODE_LENGTH, RELAY_BASE, makeRoomCode, normalizeRoomCode, formatRoomCode, topicFor, RelayMsg, RelayEvent, …
 - **net/p2p/types.ts** (3 стр.) экспорт: — · импорт: client:net/GameNet, client:net/protocol
 - **net/protocol.ts** (217 стр.) экспорт: RoomState, PlayerProfile, AuthProvider, ClientMessage, ServerMessage, parseServerMessage
-- **net/wsUrl.test.ts** (85 стр.) экспорт: — · импорт: client:net/protocol, client:net/wsUrl
-- **net/wsUrl.ts** (38 стр.) экспорт: PRODUCTION_WS_URL, resolveWsUrl, detectWsOverride
+- **net/wsUrl.test.ts** (91 стр.) экспорт: — · импорт: client:net/protocol, client:net/wsUrl
+- **net/wsUrl.ts** (48 стр.) экспорт: DEFAULT_WS_URL, PRODUCTION_WS_URL, resolveWsUrl, detectWsOverride
 - **perf.ts** (193 стр.) экспорт: PerformanceConfig, DeviceInfo, getDeviceInfo, getPerformanceConfig, isLandscape, isLowEndDevice, shouldReduceMotion, invalidateDeviceInfo, …
 - **platform/index.ts** (98 стр.) экспорт: AD_MIN_INTERVAL_MS, detectPlatform, shouldShowInterstitial · импорт: client:platform/social, client:platform/target, client:platform/telegram, client:platform/types, client:platform/vk, client:platform/web, client:platform/yandex
 - **platform/social.ts** (61 стр.) экспорт: parseLaunchRoom, buildInviteLink
