@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => {
       // Цель сборки только для явных площадочных режимов; в обычной сборке — web с детектором.
       // APK — это web-платформа внутри Capacitor WebView: отдельного адаптера нет, свой только адрес сервера.
       __BALDA_PLATFORM__: JSON.stringify(explicit && target !== 'apk' ? target : 'web'),
+      __BALDA_WS_URL__: JSON.stringify(process.env.BALDA_WS_URL ?? ''),
       __BALDA_APK__: JSON.stringify(target === 'apk'),
     },
     resolve: {

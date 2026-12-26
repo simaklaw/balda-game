@@ -82,3 +82,9 @@ describe('parseServerMessage', () => {
     expect(parseServerMessage('42')).toBeNull();
   });
 });
+
+describe('адрес сервера из сборки', () => {
+  it('без BALDA_WS_URL — сервер по умолчанию', () => {
+    expect(PRODUCTION_WS_URL).toBe('wss://balda-server-mrp1.onrender.com/ws');
+  });
+});
